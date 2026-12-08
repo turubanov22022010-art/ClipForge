@@ -80,7 +80,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       }
     } catch (_) {
       if (mounted) {
-        _setStatus('Не удалось прочитать защищённые настройки устройства.', false);
+        _setStatus(AppLocale.text('Не удалось прочитать защищённые настройки устройства.', 'Could not read secure settings on this device.'), false);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -99,7 +99,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   Future<void> _saveSettings() async {
     final key = _apiKeyController.text.trim();
     if (key.isEmpty) {
-      _setStatus('Сначала введите API-ключ.', false);
+      _setStatus(AppLocale.text('Сначала введите API-ключ.', 'Enter your API key first.'), false);
       return;
     }
 
@@ -114,9 +114,9 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       await _storage.write(key: _apiKeyKey, value: key);
       await _storage.write(key: _modelKey, value: _selectedModel);
       if (!mounted) return;
-      _setStatus('Настройки надёжно сохранены на устройстве.', true);
+      _setStatus(AppLocale.text('Настройки надёжно сохранены на устройстве.', 'Settings saved securely on this device.'), true);
     } catch (_) {
-      if (mounted) _setStatus('Не удалось безопасно сохранить настройки.', false);
+      if (mounted) _setStatus(AppLocale.text('Не удалось безопасно сохранить настройки.', 'Could not save settings securely.'), false);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -125,7 +125,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   Future<void> _testConnection() async {
     final key = _apiKeyController.text.trim();
     if (key.isEmpty) {
-      _setStatus('Сначала введите API-ключ.', false);
+      _setStatus(AppLocale.text('Сначала введите API-ключ.', 'Enter your API key first.'), false);
       return;
     }
 
@@ -153,7 +153,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
         } catch (_) {
           // Keep the HTTP status when the gateway does not return JSON.
         }
-        if (mounted) _setStatus('Ошибка подключения: $detail', false);
+        if (mounted) _setStatus(AppLocale.text('Ошибка подключения: $detail', 'Connection failed: $detail'), false);
         return;
       }
 
@@ -169,22 +169,22 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
 
       if (mounted) {
         if (models.isEmpty) {
-          _setStatus('Сервер ответил, но список моделей распознать не удалось.', false);
+          _setStatus(AppLocale.text('Сервер ответил, но список моделей распознать не удалось.', 'Server responded, but its model list was not recognized.'), false);
         } else if (!models.contains(_selectedModel)) {
           _setStatus(
-            'Подключено. Найдено моделей: ${models.length}, но $_selectedModel отсутствует в списке.',
+            AppLocale.text('Подключено. Найдено моделей: ${models.length}, но $_selectedModel отсутствует в списке.', 'Connected. ${models.length} models found, but $_selectedModel is not in the list.'),
             true,
           );
         } else {
           _setStatus(
-            'Подключено. Найдено моделей: ${models.length}; $_selectedModel доступна.',
+            AppLocale.text('Подключено. Найдено моделей: ${models.length}; $_selectedModel доступна.', 'Connected. ${models.length} models found; $_selectedModel is available.'),
             true,
           );
         }
       }
     } catch (error) {
       if (mounted) {
-        _setStatus('Ошибка подключения: ${error.runtimeType}. Проверьте сеть и адрес.', false);
+        _setStatus(AppLocale.text('Ошибка подключения: ${error.runtimeType}. Проверьте сеть и адрес.', 'Connection error: ${error.runtimeType}. Check your network and URL.'), false);
       }
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -204,7 +204,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       valueListenable: AppLocale.isRussian,
       builder: (context, isRussian, _) => Scaffold(
       appBar: AppBar(
-        title: Text(isRussian ? 'Провайдер ИИ' : 'AI provider'),
+        title: Text(AppLocale.text('Провайдер ИИ', 'AI provider')),
         actions: [
           IconButton(
             tooltip: isRussian ? 'Switch to English' : 'Переключить на русский',
@@ -222,7 +222,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   const _InfoCard(),
                   const SizedBox(height: 22),
                   const Text(
-                    'Адрес шлюза',
+                    AppLocale.text('Адрес шлюза', 'Gateway URL'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -237,7 +237,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'API-ключ',
+                    AppLocale.text('API-ключ', 'API key'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -247,10 +247,10 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: InputDecoration(
-                      hintText: 'Вставьте личный API-ключ',
+                      hintText: AppLocale.text('Вставьте личный API-ключ', 'Paste your private key'),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: _obscureKey ? 'Показать ключ' : 'Скрыть ключ',
+                        tooltip: _obscureKey ? AppLocale.text('Показать ключ', 'Show key') : AppLocale.text('Скрыть ключ', 'Hide key'),
                         onPressed: () =>
                             setState(() => _obscureKey = !_obscureKey),
                         icon: Icon(_obscureKey
@@ -261,7 +261,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Модель',
+                    AppLocale.text('Модель', 'Model'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -313,7 +313,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.wifi_tethering_rounded),
-                    label: Text(_testing ? 'Проверка…' : 'Проверить подключение'),
+                    label: Text(_testing ? AppLocale.text('Проверка…', 'Checking…') : AppLocale.text('Проверить подключение', 'Check connection')),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -325,11 +325,11 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.lock_outline_rounded),
-                    label: Text(_saving ? 'Сохранение…' : 'Сохранить настройки'),
+                    label: Text(_saving ? AppLocale.text('Сохранение…', 'Saving…') : AppLocale.text('Сохранить настройки', 'Save settings')),
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Ключ хранится в защищённом хранилище Android и не попадает в репозиторий GitHub. В этой тестовой сборке запросы отправляются напрямую к указанному шлюзу.',
+                    AppLocale.text('Ключ хранится в защищённом хранилище Android и не попадает в репозиторий GitHub. В этой тестовой сборке запросы отправляются напрямую к указанному шлюзу.', 'The key is stored in Android secure storage and is not written to the GitHub repository. Requests from this personal test build go directly to the configured gateway.'),
                     style: TextStyle(
                       color: Colors.white54,
                       fontSize: 12,
@@ -368,12 +368,12 @@ class _InfoCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Шлюз XEROSHARC',
+                  AppLocale.text('Шлюз XEROSHARC', 'XEROSHARC gateway'),
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 SizedBox(height: 5),
                 Text(
-                  'Укажите совместимый API-адрес, выберите модель и проверьте доступ к каталогу моделей.',
+                  AppLocale.text('Укажите совместимый API-адрес, выберите модель и проверьте доступ к каталогу моделей.', 'Configure the compatible API endpoint, choose a model, then test access to the model catalog.'),
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
