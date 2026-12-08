@@ -85,7 +85,7 @@ class AudioExtractionService {
   }
 
   String _quotePath(String value) {
-    final normalized = value.replaceAll(r'\\', '/').replaceAll('"', r'\"');
+    final normalized = value.replaceAll('\\', '/').replaceAll('"', r'\"');
     return '"$normalized"';
   }
 }
