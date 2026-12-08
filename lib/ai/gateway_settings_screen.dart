@@ -358,7 +358,7 @@ class _InfoCard extends StatelessWidget {
           color: const Color(0xFF9B7BFF).withValues(alpha: 0.25),
         ),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.hub_outlined, color: Color(0xFFB39BFF)),
