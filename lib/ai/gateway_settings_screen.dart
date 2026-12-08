@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../app_locale.dart';
+
 class GatewaySettingsScreen extends StatefulWidget {
   const GatewaySettingsScreen({super.key});
 
@@ -40,7 +42,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       TextEditingController(text: 'https://xerosharc.site/v1');
   final _apiKeyController = TextEditingController();
 
-  String _selectedModel = 'gpt-6-luna';
+  String _selectedМодель = 'gpt-6-luna';
   bool _loading = true;
   bool _saving = false;
   bool _testing = false;
@@ -72,13 +74,13 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       _baseUrlController.text =
           values[0] ?? 'https://xerosharc.site/v1';
       _apiKeyController.text = values[1] ?? '';
-      final savedModel = values[2];
-      if (savedModel != null && _models.contains(savedModel)) {
-        _selectedModel = savedModel;
+      final savedМодель = values[2];
+      if (savedМодель != null && _models.contains(savedМодель)) {
+        _selectedМодель = savedМодель;
       }
     } catch (_) {
       if (mounted) {
-        _setStatus('Could not read secure settings on this device.', false);
+        _setStatus('Не удалось прочитать защищённые настройки устройства.', false);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -97,7 +99,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   Future<void> _saveSettings() async {
     final key = _apiKeyController.text.trim();
     if (key.isEmpty) {
-      _setStatus('Enter your API key first.', false);
+      _setStatus('Сначала введите API-ключ.', false);
       return;
     }
 
@@ -110,11 +112,11 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
     try {
       await _storage.write(key: _baseUrlKey, value: _normalizedBaseUrl());
       await _storage.write(key: _apiKeyKey, value: key);
-      await _storage.write(key: _modelKey, value: _selectedModel);
+      await _storage.write(key: _modelKey, value: _selectedМодель);
       if (!mounted) return;
-      _setStatus('Settings saved securely on this device.', true);
+      _setStatus('Настройки надёжно сохранены на устройстве.', true);
     } catch (_) {
-      if (mounted) _setStatus('Could not save settings securely.', false);
+      if (mounted) _setStatus('Не удалось безопасно сохранить настройки.', false);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -123,7 +125,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   Future<void> _testConnection() async {
     final key = _apiKeyController.text.trim();
     if (key.isEmpty) {
-      _setStatus('Enter your API key first.', false);
+      _setStatus('Сначала введите API-ключ.', false);
       return;
     }
 
@@ -151,7 +153,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
         } catch (_) {
           // Keep the HTTP status when the gateway does not return JSON.
         }
-        if (mounted) _setStatus('Connection failed: $detail', false);
+        if (mounted) _setStatus('Ошибка подключения: $detail', false);
         return;
       }
 
@@ -167,22 +169,22 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
 
       if (mounted) {
         if (models.isEmpty) {
-          _setStatus('Server responded, but its model list was not recognized.', false);
-        } else if (!models.contains(_selectedModel)) {
+          _setStatus('Сервер ответил, но список моделей распознать не удалось.', false);
+        } else if (!models.contains(_selectedМодель)) {
           _setStatus(
-            'Connected. ${models.length} models found, but $_selectedModel is not in the list.',
+            'Подключено. Найдено моделей: ${models.length}, но $_selectedМодель отсутствует в списке.',
             true,
           );
         } else {
           _setStatus(
-            'Connected. ${models.length} models found; $_selectedModel is available.',
+            'Подключено. Найдено моделей: ${models.length}; $_selectedМодель доступна.',
             true,
           );
         }
       }
     } catch (error) {
       if (mounted) {
-        _setStatus('Connection error: ${error.runtimeType}. Check your network and URL.', false);
+        _setStatus('Ошибка подключения: ${error.runtimeType}. Проверьте сеть и адрес.', false);
       }
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -198,9 +200,18 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppLocale.isRussian,
+      builder: (context, isRussian, _) => Scaffold(
       appBar: AppBar(
-        title: const Text('AI provider'),
+        title: Text(isRussian ? 'Провайдер ИИ' : 'AI provider'),
+        actions: [
+          IconButton(
+            tooltip: isRussian ? 'Switch to English' : 'Переключить на русский',
+            onPressed: AppLocale.toggle,
+            icon: const Icon(Icons.language_rounded),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -211,7 +222,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   const _InfoCard(),
                   const SizedBox(height: 22),
                   const Text(
-                    'Gateway URL',
+                    'Адрес шлюза',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -226,7 +237,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'API key',
+                    'API-ключ',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -236,10 +247,10 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: InputDecoration(
-                      hintText: 'Paste your private key',
+                      hintText: 'Вставьте личный API-ключ',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: _obscureKey ? 'Show key' : 'Hide key',
+                        tooltip: _obscureKey ? 'Показать ключ' : 'Скрыть ключ',
                         onPressed: () =>
                             setState(() => _obscureKey = !_obscureKey),
                         icon: Icon(_obscureKey
@@ -250,12 +261,12 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Model',
+                    'Модель',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: _selectedModel,
+                    value: _selectedМодель,
                     isExpanded: true,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
@@ -268,7 +279,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                         .toList(),
                     onChanged: (value) {
                       if (value != null) {
-                        setState(() => _selectedModel = value);
+                        setState(() => _selectedМодель = value);
                       }
                     },
                   ),
@@ -302,7 +313,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.wifi_tethering_rounded),
-                    label: Text(_testing ? 'Checking…' : 'Check connection'),
+                    label: Text(_testing ? 'Проверка…' : 'Проверить подключение'),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -314,11 +325,11 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.lock_outline_rounded),
-                    label: Text(_saving ? 'Saving…' : 'Save settings'),
+                    label: Text(_saving ? 'Сохранение…' : 'Сохранить настройки'),
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'The key is stored in Android secure storage and is not written to the GitHub repository. Requests from this personal test build go directly to the configured gateway.',
+                    'Ключ хранится в защищённом хранилище Android и не попадает в репозиторий GitHub. В этой тестовой сборке запросы отправляются напрямую к указанному шлюзу.',
                     style: TextStyle(
                       color: Colors.white54,
                       fontSize: 12,
@@ -356,12 +367,12 @@ class _InfoCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'XEROSHARC gateway',
+                  'Шлюз XEROSHARC',
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 SizedBox(height: 5),
                 Text(
-                  'Configure the compatible API endpoint, choose a model, then test access to the model catalog.',
+                  'Укажите совместимый API-адрес, выберите модель и проверьте доступ к каталогу моделей.',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
