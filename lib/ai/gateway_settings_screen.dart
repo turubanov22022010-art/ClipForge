@@ -260,7 +260,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     AppLocale.text('Модель', 'Model'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -328,7 +328,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                     label: Text(_saving ? AppLocale.text('Сохранение…', 'Saving…') : AppLocale.text('Сохранить настройки', 'Save settings')),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     AppLocale.text('Ключ хранится в защищённом хранилище Android и не попадает в репозиторий GitHub. В этой тестовой сборке запросы отправляются напрямую к указанному шлюзу.', 'The key is stored in Android secure storage and is not written to the GitHub repository. Requests from this personal test build go directly to the configured gateway.'),
                     style: TextStyle(
                       color: Colors.white54,
