@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ai/gateway_settings_screen.dart';
+
 void main() {
   runApp(const ClipForgeApp());
 }
@@ -38,6 +40,14 @@ class ClipForgeApp extends StatelessWidget {
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
+  Future<void> _openSettings(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const GatewaySettingsScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -48,7 +58,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  const _TopBar(),
+                  _TopBar(onSettings: () => _openSettings(context)),
                   const SizedBox(height: 34),
                   Text(
                     'Turn recordings into\nshort-form videos.',
@@ -162,7 +172,9 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
+  const _TopBar({required this.onSettings});
+
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -188,10 +200,8 @@ class _TopBar extends StatelessWidget {
         ),
         const Spacer(),
         IconButton(
-          tooltip: 'Settings',
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Settings are not available yet.')),
-          ),
+          tooltip: 'AI settings',
+          onPressed: onSettings,
           icon: const Icon(Icons.settings_outlined),
         ),
       ],
