@@ -221,7 +221,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                 children: [
                   const _InfoCard(),
                   const SizedBox(height: 22),
-                  const Text(
+                  Text(
                     AppLocale.text('Адрес шлюза', 'Gateway URL'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -236,7 +236,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     AppLocale.text('API-ключ', 'API key'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
