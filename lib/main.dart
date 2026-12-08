@@ -67,7 +67,7 @@ class HomeScreen extends StatelessWidget {
                   _TopBar(onSettings: () => _openSettings(context)),
                   const SizedBox(height: 34),
                   Text(
-                    'Превращайте записи\nв короткие ролики.',
+                    AppLocale.text('Превращайте записи\nв короткие ролики.', 'Turn recordings into\nshort-form videos.'),
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           height: 1.08,
@@ -76,7 +76,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Выберите режим монтажа, чтобы начать.',
+                    AppLocale.text('Выберите режим монтажа, чтобы начать.', 'Choose an editing mode to get started.'),
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: Colors.white60,
                         ),
@@ -84,27 +84,27 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 28),
                   _ModeCard(
                     icon: Icons.videocam_rounded,
-                    title: 'Оригинальный контент',
+                    title: AppLocale.text('Оригинальный контент', 'Original Content'),
                     description:
-                        'Сохраните исходный геймплей или видео. Разместите веб-камеру, добавьте субтитры и соберите вертикальный ролик.',
+                        AppLocale.text('Сохраните исходный геймплей или видео. Разместите веб-камеру, добавьте субтитры и соберите вертикальный ролик.', 'Keep the original gameplay or footage. Arrange the webcam, add subtitles, and build a vertical edit.'),
                     accent: const Color(0xFF9B7BFF),
-                    tag: 'ИСХОДНОЕ ВИДЕО',
+                    tag: AppLocale.text('ИСХОДНОЕ ВИДЕО', 'SOURCE VIDEO'),
                     onTap: () => _showComingSoon(context),
                   ),
                   const SizedBox(height: 14),
                   _ModeCard(
                     icon: Icons.spa_rounded,
-                    title: 'Расслабляющий фон',
+                    title: AppLocale.text('Расслабляющий фон', 'Relaxing Background'),
                     description:
-                        'Совместите говорящего с приятными или игровыми фрагментами, подобранными по смыслу речи.',
+                        AppLocale.text('Совместите говорящего с приятными или игровыми фрагментами, подобранными по смыслу речи.', 'Pair the speaker with satisfying or gameplay clips selected to match what is being said.'),
                     accent: const Color(0xFF55D6B0),
-                    tag: 'УМНЫЙ ФОН',
+                    tag: AppLocale.text('УМНЫЙ ФОН', 'SMART BACKGROUND'),
                     onTap: () => _showComingSoon(context),
                   ),
                   const SizedBox(height: 30),
                   const _SectionHeader(
-                    title: 'Ваше рабочее пространство',
-                    subtitle: 'Здесь будут отображаться проекты и инструменты монтажа.',
+                    title: AppLocale.text('Ваше рабочее пространство', 'Your workspace'),
+                    subtitle: AppLocale.text('Здесь будут отображаться проекты и инструменты монтажа.', 'Projects and editing tools will appear here.'),
                   ),
                   const SizedBox(height: 14),
                   Card(
@@ -127,12 +127,12 @@ class HomeScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Пока нет проектов',
+                                  AppLocale.text('Пока нет проектов', 'No projects yet'),
                                   style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                                 SizedBox(height: 4),
                                 Text(
-                                  'Создайте проект, чтобы начать монтаж.',
+                                  AppLocale.text('Создайте проект, чтобы начать монтаж.', 'Create a project to begin editing.'),
                                   style: TextStyle(
                                     color: Colors.white54,
                                     fontSize: 13,
@@ -149,7 +149,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 26),
                   const Center(
                     child: Text(
-                      'CLIPFORGE  •  РАННЯЯ РАЗРАБОТКА',
+                      AppLocale.text('CLIPFORGE  •  РАННЯЯ РАЗРАБОТКА', 'CLIPFORGE  •  EARLY DEVELOPMENT'),
                       style: TextStyle(
                         color: Colors.white30,
                         fontSize: 10,
@@ -170,7 +170,7 @@ class HomeScreen extends StatelessWidget {
   void _showComingSoon(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Создание проектов появится в одном из следующих обновлений.'),
+        content: Text(AppLocale.text('Создание проектов появится в одном из следующих обновлений.', 'Project creation is coming in the next development step.')),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -206,7 +206,7 @@ class _TopBar extends StatelessWidget {
         ),
         const Spacer(),
         IconButton(
-          tooltip: 'Настройки ИИ',
+          tooltip: AppLocale.text('Настройки ИИ', 'AI settings'),
           onPressed: onSettings,
           icon: const Icon(Icons.settings_outlined),
         ),
