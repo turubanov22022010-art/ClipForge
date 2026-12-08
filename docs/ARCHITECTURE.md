@@ -1,0 +1,44 @@
+# ClipForge architecture
+
+## Platform strategy
+
+Flutter is the shared application layer. Android is the first target; Windows is a planned second target. Platform-specific media integrations stay behind interfaces so the editing domain does not depend on widgets or native APIs.
+
+## Main modules (planned)
+
+- `app/`: navigation, theme, screens, application state.
+- `media/`: import, probing, playback, thumbnails, proxy generation.
+- `editor/`: project model, timeline, tracks, clips, transforms, undo/redo.
+- `subtitles/`: transcript model, word timing, caption styling.
+- `ai/`: provider-neutral analysis contracts and provider adapters.
+- `backgrounds/`: categorized local/user-managed background library and semantic tags.
+- `rendering/`: export profiles, render graph, FFmpeg integration.
+- `storage/`: project persistence and media references.
+
+## AI processing pipeline
+
+1. Probe the input and detect available audio/video streams.
+2. Extract audio and transcribe speech with word-level timestamps.
+3. Analyze transcript segments for topic, pacing, and candidate highlight ranges.
+4. Detect scene changes and likely webcam regions.
+5. Produce an editable edit-decision list (EDL), not a destructive final video.
+6. Let the user review and correct the timeline.
+7. Render a 9:16 output (initial target 1080x1920, 30 fps).
+
+## Two automatic modes
+
+### Original Content
+
+Preserve source footage, detect the webcam region where possible, and compose a vertical layout with webcam above source content. Add editable captions. If webcam pixels are baked into the same frame, the occluded gameplay area cannot always be reconstructed perfectly.
+
+### Relaxing Background
+
+Use the speaker/webcam crop above a semantically selected clip from the user's background library. Match clip segments to speech, loop or replace footage as needed, and avoid repeating the same background within one project where possible.
+
+## Provider and secret boundaries
+
+The app depends on provider-neutral interfaces. Provider API keys must not be embedded in the Android package or committed to Git. Production requests go through a backend that owns provider credentials. GitHub Actions repository secrets are for CI only.
+
+## Current implementation boundary
+
+The current commit contains only the initial Flutter app shell and CI scaffold. Media processing, AI calls, timeline editing, and export remain future implementation work.
