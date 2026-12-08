@@ -102,7 +102,7 @@ class HomeScreen extends StatelessWidget {
                     onTap: () => _showComingSoon(context),
                   ),
                   const SizedBox(height: 30),
-                  const _SectionHeader(
+                  _SectionHeader(
                     title: AppLocale.text('Ваше рабочее пространство', 'Your workspace'),
                     subtitle: AppLocale.text('Здесь будут отображаться проекты и инструменты монтажа.', 'Projects and editing tools will appear here.'),
                   ),
@@ -147,7 +147,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 26),
-                  const Center(
+                  Center(
                     child: Text(
                       AppLocale.text('CLIPFORGE  •  РАННЯЯ РАЗРАБОТКА', 'CLIPFORGE  •  EARLY DEVELOPMENT'),
                       style: TextStyle(
@@ -169,7 +169,7 @@ class HomeScreen extends StatelessWidget {
 
   void _showComingSoon(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(AppLocale.text('Создание проектов появится в одном из следующих обновлений.', 'Project creation is coming in the next development step.')),
         behavior: SnackBarBehavior.floating,
       ),
