@@ -42,7 +42,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       TextEditingController(text: 'https://xerosharc.site/v1');
   final _apiKeyController = TextEditingController();
 
-  String _selectedМодель = 'gpt-6-luna';
+  String _selectedModel = 'gpt-6-luna';
   bool _loading = true;
   bool _saving = false;
   bool _testing = false;
@@ -76,7 +76,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       _apiKeyController.text = values[1] ?? '';
       final savedМодель = values[2];
       if (savedМодель != null && _models.contains(savedМодель)) {
-        _selectedМодель = savedМодель;
+        _selectedModel = savedМодель;
       }
     } catch (_) {
       if (mounted) {
@@ -112,7 +112,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
     try {
       await _storage.write(key: _baseUrlKey, value: _normalizedBaseUrl());
       await _storage.write(key: _apiKeyKey, value: key);
-      await _storage.write(key: _modelKey, value: _selectedМодель);
+      await _storage.write(key: _modelKey, value: _selectedModel);
       if (!mounted) return;
       _setStatus('Настройки надёжно сохранены на устройстве.', true);
     } catch (_) {
@@ -170,14 +170,14 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       if (mounted) {
         if (models.isEmpty) {
           _setStatus('Сервер ответил, но список моделей распознать не удалось.', false);
-        } else if (!models.contains(_selectedМодель)) {
+        } else if (!models.contains(_selectedModel)) {
           _setStatus(
-            'Подключено. Найдено моделей: ${models.length}, но $_selectedМодель отсутствует в списке.',
+            'Подключено. Найдено моделей: ${models.length}, но $_selectedModel отсутствует в списке.',
             true,
           );
         } else {
           _setStatus(
-            'Подключено. Найдено моделей: ${models.length}; $_selectedМодель доступна.',
+            'Подключено. Найдено моделей: ${models.length}; $_selectedModel доступна.',
             true,
           );
         }
@@ -266,7 +266,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: _selectedМодель,
+                    value: _selectedModel,
                     isExpanded: true,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
@@ -279,7 +279,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                         .toList(),
                     onChanged: (value) {
                       if (value != null) {
-                        setState(() => _selectedМодель = value);
+                        setState(() => _selectedModel = value);
                       }
                     },
                   ),
@@ -339,6 +339,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                 ],
               ),
             ),
+      ),
     );
   }
 }
