@@ -74,9 +74,9 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       _baseUrlController.text =
           values[0] ?? 'https://xerosharc.site/v1';
       _apiKeyController.text = values[1] ?? '';
-      final savedМодель = values[2];
-      if (savedМодель != null && _models.contains(savedМодель)) {
-        _selectedModel = savedМодель;
+      final savedModel = values[2];
+      if (savedModel != null && _models.contains(savedModel)) {
+        _selectedModel = savedModel;
       }
     } catch (_) {
       if (mounted) {
