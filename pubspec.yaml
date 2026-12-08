@@ -15,6 +15,7 @@ dependencies:
   path_provider: ^2.1.5
   path: ^1.9.0
   video_player: ^2.10.0
+  media_metadata: ^2.2.2
 
 dev_dependencies:
   flutter_test:
