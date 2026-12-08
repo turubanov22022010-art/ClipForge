@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ai/gateway_settings_screen.dart';
 import 'app_locale.dart';
+import 'projects/projects.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,14 +44,53 @@ class ClipForgeApp extends StatelessWidget {
   }
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
-  Future<void> _openSettings(BuildContext context) async {
+class _HomeScreenState extends State<HomeScreen> {
+  List<ClipForgeProject> _projects = [];
+  bool _loadingProjects = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProjects();
+  }
+
+  Future<void> _loadProjects() async {
+    try {
+      final projects = await ProjectRepository().list();
+      if (mounted) setState(() => _projects = projects);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocale.text('Не удалось загрузить проекты.', 'Could not load projects.'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingProjects = false);
+    }
+  }
+
+  Future<void> _openSettings() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const GatewaySettingsScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const GatewaySettingsScreen()),
+    );
+  }
+
+  Future<void> _createProject(ClipForgeMode mode) async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => ProjectCreationScreen(mode: mode)),
+    );
+    if (created == true) await _loadProjects();
+  }
+
+  Future<void> _openProject(ClipForgeProject project) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ProjectDetailsScreen(project: project)),
     );
   }
 
@@ -64,7 +104,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  _TopBar(onSettings: () => _openSettings(context)),
+                  _TopBar(onSettings: _openSettings),
                   const SizedBox(height: 34),
                   Text(
                     AppLocale.text('Превращайте записи\nв короткие ролики.', 'Turn recordings into\nshort-form videos.'),
@@ -89,7 +129,7 @@ class HomeScreen extends StatelessWidget {
                         AppLocale.text('Сохраните исходный геймплей или видео. Разместите веб-камеру, добавьте субтитры и соберите вертикальный ролик.', 'Keep the original gameplay or footage. Arrange the webcam, add subtitles, and build a vertical edit.'),
                     accent: const Color(0xFF9B7BFF),
                     tag: AppLocale.text('ИСХОДНОЕ ВИДЕО', 'SOURCE VIDEO'),
-                    onTap: () => _showComingSoon(context),
+                    onTap: () => _createProject(ClipForgeMode.original),
                   ),
                   const SizedBox(height: 14),
                   _ModeCard(
@@ -99,53 +139,39 @@ class HomeScreen extends StatelessWidget {
                         AppLocale.text('Совместите говорящего с приятными или игровыми фрагментами, подобранными по смыслу речи.', 'Pair the speaker with satisfying or gameplay clips selected to match what is being said.'),
                     accent: const Color(0xFF55D6B0),
                     tag: AppLocale.text('УМНЫЙ ФОН', 'SMART BACKGROUND'),
-                    onTap: () => _showComingSoon(context),
+                    onTap: () => _createProject(ClipForgeMode.relaxing),
                   ),
                   const SizedBox(height: 30),
                   _SectionHeader(
-                    title: AppLocale.text('Ваше рабочее пространство', 'Your workspace'),
-                    subtitle: AppLocale.text('Здесь будут отображаться проекты и инструменты монтажа.', 'Projects and editing tools will appear here.'),
+                    title: AppLocale.text('Ваши проекты', 'Your projects'),
+                    subtitle: AppLocale.text('Импортированные видео и созданные проекты.', 'Imported videos and created projects.'),
                   ),
                   const SizedBox(height: 14),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.06),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(Icons.movie_creation_outlined),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppLocale.text('Пока нет проектов', 'No projects yet'),
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                                SizedBox(height: 4),
-                                Text(
-                                  AppLocale.text('Создайте проект, чтобы начать монтаж.', 'Create a project to begin editing.'),
-                                  style: TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: Colors.white38),
-                        ],
+                  if (_loadingProjects)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_projects.isEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text(
+                          AppLocale.text('Пока нет проектов. Выберите режим выше и импортируйте видео.', 'No projects yet. Choose a mode above and import a video.'),
+                          style: const TextStyle(color: Colors.white60),
+                        ),
                       ),
-                    ),
-                  ),
+                    )
+                  else
+                    ..._projects.map((project) => Card(
+                      child: ListTile(
+                        onTap: () => _openProject(project),
+                        leading: const Icon(Icons.movie_outlined, color: Color(0xFFB39BFF)),
+                        title: Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(project.sourceName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                      ),
+                    )),
                   const SizedBox(height: 26),
                   Center(
                     child: Text(
@@ -167,14 +193,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _showComingSoon(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocale.text('Создание проектов появится в одном из следующих обновлений.', 'Project creation is coming in the next development step.')),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
 }
 
 class _TopBar extends StatelessWidget {
@@ -209,6 +227,11 @@ class _TopBar extends StatelessWidget {
           tooltip: AppLocale.text('Настройки ИИ', 'AI settings'),
           onPressed: onSettings,
           icon: const Icon(Icons.settings_outlined),
+        ),
+        IconButton(
+          tooltip: AppLocale.text('Переключить язык', 'Switch language'),
+          onPressed: AppLocale.toggle,
+          icon: const Icon(Icons.language_rounded),
         ),
       ],
     );
