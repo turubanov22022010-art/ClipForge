@@ -22,6 +22,7 @@ The Android app has a settings screen for an OpenAI-compatible gateway:
 - Default base URL: `https://xerosharc.site/v1`.
 - Default model: `gpt-6-luna`.
 - Model catalog check: authenticated `GET /models`.
+- Model smoke test: authenticated `POST /chat/completions` using the selected model; the UI displays the returned text and reports provider errors.
 - API key, base URL, and selected model are stored with Android secure storage, not in source control.
 
 This direct-to-gateway configuration is intended only for personal testing. A public release must route requests through a backend that owns provider credentials; never ship a shared API key in an APK.
