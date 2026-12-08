@@ -81,7 +81,7 @@ class _ProjectCreationScreenState extends State<ProjectCreationScreen> {
   void dispose() { _name.dispose(); super.dispose(); }
   Future<void> _pick() async {
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.video, allowMultiple: false);
+      final result = await FilePicker.pickFiles(type: FileType.video, allowMultiple: false);
       if (result == null || result.files.isEmpty) return;
       final file = result.files.single;
       if (file.path == null) throw StateError('File path unavailable');
