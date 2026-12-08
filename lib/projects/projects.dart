@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
+import 'package:media_metadata/media_metadata.dart';
 import '../app_locale.dart';
 
 enum ClipForgeMode { original, relaxing }
@@ -135,6 +136,10 @@ class ProjectDetailsScreen extends StatefulWidget {
 class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   late final VideoPlayerController _controller;
   bool _ready = false;
+  bool _probing = true;
+  Metadata? _metadata;
+  int? _fileSize;
+  String? _probeError;
   String? _error;
 
   @override
@@ -142,6 +147,34 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     super.initState();
     _controller = VideoPlayerController.file(File(widget.project.sourcePath));
     _initializeVideo();
+    _probeMedia();
+  }
+
+  Future<void> _probeMedia() async {
+    try {
+      final file = File(widget.project.sourcePath);
+      final size = await file.length();
+      final metadata = await MediaMetadata.read(widget.project.sourcePath);
+      if (!mounted) return;
+      setState(() {
+        _fileSize = size;
+        _metadata = metadata;
+        _probing = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _probeError = error.runtimeType.toString();
+        _probing = false;
+      });
+    }
+  }
+
+  String _formatBytes(int? bytes) {
+    if (bytes == null) return '—';
+    if (bytes >= 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / 1024).toStringAsFixed(0)} KB';
   }
 
   Future<void> _initializeVideo() async {
@@ -260,6 +293,48 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             _InfoRow(
               label: AppLocale.text('Соотношение сторон', 'Aspect ratio'),
               value: _controller.value.aspectRatio.toStringAsFixed(2),
+            ),
+          ],
+          _InfoRow(
+            label: AppLocale.text('Размер файла', 'File size'),
+            value: _formatBytes(_fileSize),
+          ),
+          if (_probing)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: LinearProgressIndicator(),
+            )
+          else if (_probeError != null)
+            Text(
+              AppLocale.text('Не удалось прочитать все метаданные: ', 'Could not read all media metadata: ') + _probeError!,
+              style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+            )
+          else if (_metadata != null) ...[
+            _InfoRow(
+              label: 'FPS',
+              value: _metadata!.frameRate == null ? '—' : _metadata!.frameRate!.toStringAsFixed(2),
+            ),
+            _InfoRow(
+              label: AppLocale.text('Видеокодек', 'Video codec'),
+              value: _metadata!.videoCodec ?? '—',
+            ),
+            _InfoRow(
+              label: AppLocale.text('Видеобитрейт', 'Video bitrate'),
+              value: _metadata!.videoBitrate == null ? '—' : '${(_metadata!.videoBitrate! / 1000000).toStringAsFixed(2)} Mbps',
+            ),
+            _InfoRow(
+              label: AppLocale.text('Аудиодорожка', 'Audio track'),
+              value: _metadata!.audioCodec == null
+                  ? AppLocale.text('Не обнаружена', 'Not detected')
+                  : _metadata!.audioCodec!,
+            ),
+            _InfoRow(
+              label: AppLocale.text('Частота аудио', 'Audio sample rate'),
+              value: _metadata!.sampleRate == null ? '—' : '${_metadata!.sampleRate} Hz',
+            ),
+            _InfoRow(
+              label: AppLocale.text('Каналы', 'Audio channels'),
+              value: _metadata!.audioChannels?.toString() ?? '—',
             ),
           ],
           _InfoRow(
