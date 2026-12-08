@@ -122,7 +122,7 @@ class HomeScreen extends StatelessWidget {
                             child: const Icon(Icons.movie_creation_outlined),
                           ),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
