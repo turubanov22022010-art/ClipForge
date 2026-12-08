@@ -46,6 +46,8 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _testing = false;
+  bool _modelTesting = false;
+  String? _modelReply;
   bool _obscureKey = true;
   String? _status;
   bool? _connectionOk;
@@ -191,6 +193,109 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
     }
   }
 
+  Future<void> _testModel() async {
+    final key = _apiKeyController.text.trim();
+    if (key.isEmpty) {
+      _setStatus(AppLocale.text('Сначала введите API-ключ.', 'Enter your API key first.'), false);
+      return;
+    }
+
+    setState(() {
+      _modelTesting = true;
+      _modelReply = null;
+      _status = null;
+      _connectionOk = null;
+    });
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('${_normalizedBaseUrl()}/chat/completions'),
+            headers: {
+              'Authorization': 'Bearer $key',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'model': _selectedModel,
+              'messages': [
+                {
+                  'role': 'user',
+                  'content': 'Ответь одним словом: OK. Reply with one word: OK.',
+                },
+              ],
+              'max_tokens': 32,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        var detail = 'HTTP ${response.statusCode}';
+        if (decoded is Map && decoded['error'] is Map) {
+          detail = decoded['error']['message']?.toString() ?? detail;
+        }
+        if (mounted) {
+          _setStatus(
+            AppLocale.text('Запрос к модели завершился ошибкой: $detail', 'Model request failed: $detail'),
+            false,
+          );
+        }
+        return;
+      }
+
+      String? answer;
+      if (decoded is Map && decoded['choices'] is List) {
+        final choices = decoded['choices'] as List;
+        if (choices.isNotEmpty && choices.first is Map) {
+          final message = (choices.first as Map)['message'];
+          if (message is Map) {
+            final content = message['content'];
+            if (content is String) {
+              answer = content.trim();
+            } else if (content is List) {
+              answer = content
+                  .whereType<Map>()
+                  .map((part) => part['text']?.toString() ?? '')
+                  .where((part) => part.isNotEmpty)
+                  .join('\n')
+                  .trim();
+            }
+          }
+        }
+      }
+
+      if (answer == null || answer.isEmpty) {
+        if (mounted) {
+          _setStatus(
+            AppLocale.text('Сервер ответил, но текст ответа модели не распознан.', 'The server responded, but the model reply could not be read.'),
+            false,
+          );
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _modelReply = answer;
+          _status = AppLocale.text(
+            'Модель $_selectedModel ответила успешно.',
+            'Model $_selectedModel responded successfully.',
+          );
+          _connectionOk = true;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        _setStatus(
+          AppLocale.text('Ошибка запроса: ${error.runtimeType}. Проверьте шлюз и сеть.', 'Request error: ${error.runtimeType}. Check the gateway and network.'),
+          false,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _modelTesting = false);
+    }
+  }
+
   void _setStatus(String message, bool success) {
     setState(() {
       _status = message;
@@ -315,6 +420,44 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                         : const Icon(Icons.wifi_tethering_rounded),
                     label: Text(_testing ? AppLocale.text('Проверка…', 'Checking…') : AppLocale.text('Проверить подключение', 'Check connection')),
                   ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: _modelTesting ? null : _testModel,
+                    icon: _modelTesting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.psychology_alt_rounded),
+                    label: Text(_modelTesting
+                        ? AppLocale.text('Запрос к модели…', 'Testing model…')
+                        : AppLocale.text('Проверить модель', 'Test model')),
+                  ),
+                  if (_modelReply != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF55D6B0).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF55D6B0).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLocale.text('Ответ модели', 'Model response'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          SelectableText(_modelReply!),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _saving ? null : _saveSettings,
