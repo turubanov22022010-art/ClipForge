@@ -8,6 +8,7 @@ Flutter is the shared application layer. Android is the first target; Windows is
 
 - `app/`: navigation, theme, screens, application state.
 - `media/`: import, probing, playback, thumbnails, proxy generation.
+- `projects/`: persistent project metadata, source media copies, project creation and listing.
 - `editor/`: project model, timeline, tracks, clips, transforms, undo/redo.
 - `subtitles/`: transcript model, word timing, caption styling.
 - `ai/`: provider-neutral analysis contracts and provider adapters.
@@ -53,4 +54,4 @@ The app depends on provider-neutral interfaces. Provider API keys must not be em
 
 ## Current implementation boundary
 
-The current app includes the initial Flutter shell and a personal AI gateway configuration screen. Media processing, AI analysis of media, timeline editing, and export remain future implementation work.
+The app supports persistent projects in both editing modes, selecting a video through the system file picker, copying that source into the app's private project directory, and listing/opening saved project metadata. Video playback, probing, AI analysis, timeline editing, and export remain future implementation work. The planned YouTube discovery flow accepts a free-form search request written by the user; the AI will use that brief to search and rank candidate videos.
