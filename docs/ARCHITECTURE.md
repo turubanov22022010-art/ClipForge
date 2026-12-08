@@ -15,6 +15,17 @@ Flutter is the shared application layer. Android is the first target; Windows is
 - `rendering/`: export profiles, render graph, FFmpeg integration.
 - `storage/`: project persistence and media references.
 
+## Current personal gateway integration
+
+The Android app has a settings screen for an OpenAI-compatible gateway:
+
+- Default base URL: `https://xerosharc.site/v1`.
+- Default model: `gpt-6-luna`.
+- Model catalog check: authenticated `GET /models`.
+- API key, base URL, and selected model are stored with Android secure storage, not in source control.
+
+This direct-to-gateway configuration is intended only for personal testing. A public release must route requests through a backend that owns provider credentials; never ship a shared API key in an APK.
+
 ## AI processing pipeline
 
 1. Probe the input and detect available audio/video streams.
@@ -41,4 +52,4 @@ The app depends on provider-neutral interfaces. Provider API keys must not be em
 
 ## Current implementation boundary
 
-The current commit contains only the initial Flutter app shell and CI scaffold. Media processing, AI calls, timeline editing, and export remain future implementation work.
+The current app includes the initial Flutter shell and a personal AI gateway configuration screen. Media processing, AI analysis of media, timeline editing, and export remain future implementation work.
