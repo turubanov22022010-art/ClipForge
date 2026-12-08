@@ -31,6 +31,18 @@ jobs:
       - name: Generate Android and Windows platform projects
         run: flutter create --platforms=android,windows --project-name clipforge .
 
+      - name: Set Android compile SDK required by plugins
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          gradle_file = Path("android/app/build.gradle.kts")
+          content = gradle_file.read_text()
+          old = "compileSdk = flutter.compileSdkVersion"
+          if old not in content:
+              raise SystemExit("Could not find Flutter compileSdk declaration in android/app/build.gradle.kts")
+          gradle_file.write_text(content.replace(old, "compileSdk = 36", 1))
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
