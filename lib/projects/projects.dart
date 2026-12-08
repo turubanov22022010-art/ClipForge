@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:media_metadata/media_metadata.dart';
+import '../media/audio_extraction_service.dart';
 import '../app_locale.dart';
 
 enum ClipForgeMode { original, relaxing }
@@ -141,6 +142,9 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   int? _fileSize;
   String? _probeError;
   String? _error;
+  bool _extractingAudio = false;
+  AudioExtractionResult? _audioResult;
+  String? _audioError;
 
   @override
   void initState() {
@@ -175,6 +179,24 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     if (bytes >= 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
     if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  }
+
+  Future<void> _extractAudio() async {
+    setState(() {
+      _extractingAudio = true;
+      _audioError = null;
+    });
+    try {
+      final result = await AudioExtractionService().extractSpeechAudio(
+        sourceVideoPath: widget.project.sourcePath,
+        projectDirectory: p.dirname(widget.project.sourcePath),
+      );
+      if (mounted) setState(() => _audioResult = result);
+    } catch (error) {
+      if (mounted) setState(() => _audioError = error.toString());
+    } finally {
+      if (mounted) setState(() => _extractingAudio = false);
+    }
   }
 
   Future<void> _initializeVideo() async {
@@ -348,9 +370,35 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             value: MaterialLocalizations.of(context).formatShortDate(project.createdAt),
           ),
           const SizedBox(height: 18),
+          OutlinedButton.icon(
+            onPressed: _extractingAudio ? null : _extractAudio,
+            icon: _extractingAudio
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.graphic_eq_rounded),
+            label: Text(_extractingAudio
+                ? AppLocale.text('Извлечение аудио…', 'Extracting audio…')
+                : AppLocale.text('Извлечь аудио для распознавания', 'Extract audio for transcription')),
+          ),
+          if (_audioResult != null) ...[
+            const SizedBox(height: 8),
+            _InfoRow(
+              label: AppLocale.text('Аудиофайл', 'Audio file'),
+              value: 'speech.wav · ${_formatBytes(_audioResult!.fileSizeBytes)}',
+            ),
+            _InfoRow(
+              label: AppLocale.text('Формат', 'Format'),
+              value: 'WAV · PCM 16-bit · 16 kHz · mono',
+            ),
+          ],
+          if (_audioError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_audioError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+            ),
+          const SizedBox(height: 18),
           Text(
             AppLocale.text(
-              'Следующий этап — извлечение речи и поиск интересных фрагментов.',
+              'Следующий этап — распознавание речи и поиск интересных фрагментов.',
               'Speech extraction and highlight detection are next.',
             ),
             style: const TextStyle(color: Colors.white54, height: 1.5),

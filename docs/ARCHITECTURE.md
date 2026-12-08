@@ -7,11 +7,11 @@ Flutter is the shared application layer. Android is the first target; Windows is
 ## Main modules (planned)
 
 - `app/`: navigation, theme, screens, application state.
-- `media/`: import, probing, playback, thumbnails, proxy generation.
+- `media/`: import, probing, playback, thumbnails, proxy generation, and speech-audio extraction.
 - `projects/`: persistent project metadata, source media copies, project creation and listing.
 - `editor/`: project model, timeline, tracks, clips, transforms, undo/redo.
-- `subtitles/`: transcript model, word timing, caption styling.
-- `ai/`: provider-neutral analysis contracts and provider adapters.
+- `subtitles/`: provider-neutral transcript model, word timing, caption styling.
+- `ai/`: provider-neutral analysis and transcription contracts plus provider adapters.
 - `backgrounds/`: categorized local/user-managed background library and semantic tags.
 - `rendering/`: export profiles, render graph, FFmpeg integration.
 - `storage/`: project persistence and media references.
@@ -31,7 +31,7 @@ This direct-to-gateway configuration is intended only for personal testing. A pu
 ## AI processing pipeline
 
 1. Probe the input and detect available audio/video streams.
-2. Extract audio and transcribe speech with word-level timestamps.
+2. Extract speech audio as mono 16 kHz PCM WAV; transcribe it with word-level timestamps through a provider adapter.
 3. Analyze transcript segments for topic, pacing, and candidate highlight ranges.
 4. Detect scene changes and likely webcam regions.
 5. Produce an editable edit-decision list (EDL), not a destructive final video.
@@ -54,4 +54,4 @@ The app depends on provider-neutral interfaces. Provider API keys must not be em
 
 ## Current implementation boundary
 
-The app supports persistent projects in both editing modes, selecting a video through the system file picker, copying that source into the app's private project directory, listing/opening saved projects, and previewing imported video with playback controls. The preview reads duration, frame dimensions, and aspect ratio from the media player. A separate metadata probe reads file size, frame rate, video codec and bitrate, audio codec, sample rate, and channel count when the source format exposes them. Speech extraction/transcription, scene analysis, timeline editing, and export remain future implementation work. The planned YouTube discovery flow accepts a free-form search request written by the user; the AI will use that brief to search and rank candidate videos.
+The app supports persistent projects in both editing modes, selecting a video through the system file picker, copying that source into the app's private project directory, listing/opening saved projects, and previewing imported video with playback controls. The preview reads duration, frame dimensions, and aspect ratio from the media player. A separate metadata probe reads file size, frame rate, video codec and bitrate, audio codec, sample rate, and channel count when the source format exposes them. Speech-audio extraction is implemented with FFmpegKit's audio-only LGPL package. It writes `audio/speech.wav` and `audio/audio_metadata.json` inside each project. A provider-neutral transcript document and transcription interface are in place; a concrete speech-recognition provider, scene analysis, timeline editing, and export remain future implementation work. The planned YouTube discovery flow accepts a free-form search request written by the user; the AI will use that brief to search and rank candidate videos.

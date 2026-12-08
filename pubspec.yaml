@@ -16,6 +16,7 @@ dependencies:
   path: ^1.9.0
   video_player: ^2.10.0
   media_metadata: ^2.2.2
+  ffmpeg_kit_flutter_new_audio: ^3.0.0
 
 dev_dependencies:
   flutter_test:
