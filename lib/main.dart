@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'ai/gateway_settings_screen.dart';
 import 'app_locale.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLocale.load();
   runApp(const ClipForgeApp());
 }
 
