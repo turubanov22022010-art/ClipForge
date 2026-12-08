@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
 import '../app_locale.dart';
 
 enum ClipForgeMode { original, relaxing }
@@ -123,18 +124,186 @@ class _ProjectCreationScreenState extends State<ProjectCreationScreen> {
   }
 }
 
-class ProjectDetailsScreen extends StatelessWidget {
+class ProjectDetailsScreen extends StatefulWidget {
   const ProjectDetailsScreen({super.key, required this.project});
   final ClipForgeProject project;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(project.name)),
-    body: ListView(padding: const EdgeInsets.all(20), children: [
-      Container(height: 180, decoration: BoxDecoration(color: const Color(0xFF17171F), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.video_file_outlined, size: 60, color: Color(0xFFB39BFF))),
-      const SizedBox(height: 20),
-      Text(AppLocale.text('Исходное видео', 'Source video'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-      const SizedBox(height: 8), Text(project.sourceName),
-      const SizedBox(height: 8),
-      Text(AppLocale.text('Файл сохранён в папке проекта. Следующий этап добавит анализ видео и предпросмотр.', 'The file is stored in the project folder. Video analysis and preview are next.'), style: const TextStyle(color: Colors.white60, height: 1.5)),
-    ]));
+  State<ProjectDetailsScreen> createState() => _ProjectDetailsScreenState();
+}
+
+class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
+  late final VideoPlayerController _controller;
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.file(File(widget.project.sourcePath));
+    _initializeVideo();
+  }
+
+  Future<void> _initializeVideo() async {
+    try {
+      await _controller.initialize();
+      await _controller.setLooping(true);
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = AppLocale.text(
+          'Не удалось открыть видео. Возможно, файл повреждён или формат не поддерживается.',
+          'Could not open this video. The file may be damaged or its format may be unsupported.',
+        ));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _formatDuration(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (hours > 0) return '$hours:$minutes:$seconds';
+    return '${duration.inMinutes}:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final project = widget.project;
+    return Scaffold(
+      appBar: AppBar(title: Text(project.name)),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              color: const Color(0xFF17171F),
+              constraints: const BoxConstraints(minHeight: 190),
+              child: _error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 42, color: Colors.orangeAccent),
+                          const SizedBox(height: 12),
+                          Text(_error!, textAlign: TextAlign.center),
+                        ],
+                      ),
+                    )
+                  : !_ready
+                      ? const SizedBox(
+                          height: 210,
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : ValueListenableBuilder<VideoPlayerValue>(
+                          valueListenable: _controller,
+                          builder: (context, value, _) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AspectRatio(
+                                aspectRatio: value.aspectRatio > 0 ? value.aspectRatio : 16 / 9,
+                                child: VideoPlayer(_controller),
+                              ),
+                              VideoProgressIndicator(
+                                _controller,
+                                allowScrubbing: true,
+                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                child: Row(
+                                  children: [
+                                    IconButton(
+                                      onPressed: () => value.isPlaying ? _controller.pause() : _controller.play(),
+                                      icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                                    ),
+                                    Text(
+                                      '${_formatDuration(value.position)} / ${_formatDuration(value.duration)}',
+                                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                                    ),
+                                    const Spacer(),
+                                    IconButton(
+                                      tooltip: AppLocale.text('Перезапустить', 'Restart'),
+                                      onPressed: () => _controller.seekTo(Duration.zero),
+                                      icon: const Icon(Icons.replay_rounded),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(AppLocale.text('Информация о видео', 'Video information'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          const SizedBox(height: 12),
+          _InfoRow(label: AppLocale.text('Файл', 'File'), value: project.sourceName),
+          if (_ready) ...[
+            _InfoRow(
+              label: AppLocale.text('Длительность', 'Duration'),
+              value: _formatDuration(_controller.value.duration),
+            ),
+            _InfoRow(
+              label: AppLocale.text('Разрешение', 'Resolution'),
+              value: '${_controller.value.size.width.round()} × ${_controller.value.size.height.round()}',
+            ),
+            _InfoRow(
+              label: AppLocale.text('Соотношение сторон', 'Aspect ratio'),
+              value: _controller.value.aspectRatio.toStringAsFixed(2),
+            ),
+          ],
+          _InfoRow(
+            label: AppLocale.text('Режим', 'Mode'),
+            value: project.mode == ClipForgeMode.original
+                ? AppLocale.text('Оригинальный контент', 'Original Content')
+                : AppLocale.text('Расслабляющий фон', 'Relaxing Background'),
+          ),
+          _InfoRow(
+            label: AppLocale.text('Создан', 'Created'),
+            value: MaterialLocalizations.of(context).formatShortDate(project.createdAt),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            AppLocale.text(
+              'Следующий этап добавит анализ сцен, FPS и аудиодорожки.',
+              'Scene analysis, FPS detection, and audio-track inspection are next.',
+            ),
+            style: const TextStyle(color: Colors.white54, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 132,
+          child: Text(label, style: const TextStyle(color: Colors.white54, fontSize: 13)),
+        ),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
+      ],
+    ),
+  );
 }
