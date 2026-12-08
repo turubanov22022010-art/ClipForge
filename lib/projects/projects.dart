@@ -350,8 +350,8 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
           const SizedBox(height: 18),
           Text(
             AppLocale.text(
-              'Следующий этап добавит анализ сцен, FPS и аудиодорожки.',
-              'Scene analysis, FPS detection, and audio-track inspection are next.',
+              'Следующий этап — извлечение речи и поиск интересных фрагментов.',
+              'Speech extraction and highlight detection are next.',
             ),
             style: const TextStyle(color: Colors.white54, height: 1.5),
           ),
