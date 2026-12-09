@@ -40,7 +40,12 @@ jobs:
           old = "compileSdk = flutter.compileSdkVersion"
           if old not in content:
               raise SystemExit("Could not find Flutter compileSdk declaration in android/app/build.gradle.kts")
-          gradle_file.write_text(content.replace(old, "compileSdk = 36", 1))
+          content = content.replace(old, "compileSdk = 36", 1)
+          min_sdk = "minSdk = flutter.minSdkVersion"
+          if min_sdk not in content:
+              raise SystemExit("Could not find Flutter minSdk declaration in android/app/build.gradle.kts")
+          content = content.replace(min_sdk, "minSdk = 24", 1)
+          gradle_file.write_text(content)
           PY
 
       - name: Install dependencies
