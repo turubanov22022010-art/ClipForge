@@ -54,7 +54,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
   }
 
   Future<void> stage(String text, double value) async {
-    if (mounted) setState(() { status = text; progress = value.clamp(0, 1); });
+    if (mounted) setState(() { status = text; progress = value.clamp(0, 1).toDouble(); });
   }
 
   Future<void> create() async {
@@ -89,7 +89,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         final cmd = '-y -ss ${start.toStringAsFixed(3)} -t ${len.toStringAsFixed(3)} -i ${q(main)} '
             '-stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
             '-t ${len.toStringAsFixed(3)} -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p '
-            '-c:a aac -b:a 128k -shortest -movflags +faststart ${q(out.path)}';
+            '-c:a aac -b:a 128k -movflags +faststart ${q(out.path)}';
         await ff(cmd, tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
         parts.add(out);
         await stage(tr('Сборка отрывков: ${i + 1}/$count', 'Rendering segments: ${i + 1}/$count'), .05 + .53 * (i + 1) / count);
