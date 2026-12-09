@@ -132,8 +132,7 @@ class _SatisfyingVideoScreenState extends State<SatisfyingVideoScreen>
 
   @override
   Widget build(BuildContext context) {
-    final ru = AppLocale.isRussian.value;
-    return Scaffold(
+      return Scaffold(
       appBar: AppBar(title: Text(AppLocale.text('Генератор залипательных видео', 'Satisfying video generator'))),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -168,13 +167,19 @@ class _SatisfyingVideoScreenState extends State<SatisfyingVideoScreen>
           Text(AppLocale.text('Стиль анимации', 'Animation style'),
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 0, label: Text(AppLocale.text('Неоновое кольцо', 'Neon ring'))),
-              ButtonSegment(value: 1, label: Text(AppLocale.text('Лава', 'Liquid'))),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _gameChoice(0, 'Кольца ×4', 'Rings ×4'),
+              _gameChoice(1, 'Восьмёрка', 'Double loop'),
+              _gameChoice(2, 'Фигуры', 'Shape sorter'),
+              _gameChoice(3, 'Вращающиеся лучи', 'Rotating bars'),
+              _gameChoice(4, 'Пинбол', 'Pinball'),
+              _gameChoice(5, 'Воронка', 'Funnel'),
+              _gameChoice(6, 'Орбиты', 'Orbits'),
+              _gameChoice(7, 'Лавовые шары', 'Lava balls'),
             ],
-            selected: {_style},
-            onSelectionChanged: _rendering ? null : (v) => setState(() => _style = v.first),
           ),
           const SizedBox(height: 20),
           Row(children: [
@@ -234,64 +239,175 @@ class _SatisfyingPainter extends CustomPainter {
   final double time;
   final int style;
 
+  static const palette = [
+    Color(0xFF00F5D4), Color(0xFFFF3CAC), Color(0xFF7B61FF),
+    Color(0xFFFFD166), Color(0xFF4CC9F0), Color(0xFFFF6B35),
+  ];
+
+  void ball(Canvas canvas, Offset p, double r, Color color) {
+    canvas.drawCircle(p, r * 2.2, Paint()
+      ..color = color.withValues(alpha: .18)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+    canvas.drawCircle(p, r, Paint()..color = color);
+    canvas.drawCircle(p.translate(-r * .3, -r * .3), r * .28,
+        Paint()..color = Colors.white.withValues(alpha: .85));
+  }
+
+  void ring(Canvas canvas, Offset c, double r, double rotation,
+      Color color, {double gap = .42, double stroke = 8}) {
+    final rect = Rect.fromCircle(center: c, radius: r);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, rotation + gap / 2, math.pi * 2 - gap, false, paint);
+    canvas.drawCircle(c, 2.5, Paint()..color = Colors.white54);
+  }
+
+  void polygon(Canvas canvas, Offset c, double radius, int sides,
+      double angle, Color color) {
+    final path = Path();
+    for (var i = 0; i < sides; i++) {
+      final a = angle + i * math.pi * 2 / sides;
+      final p = Offset(c.dx + math.cos(a) * radius,
+          c.dy + math.sin(a) * radius);
+      if (i == 0) { path.moveTo(p.dx, p.dy); } else { path.lineTo(p.dx, p.dy); }
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.white.withValues(alpha: .65));
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..shader = const LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFF080B18), Color(0xFF130A25), Color(0xFF050711)],
+      colors: [Color(0xFF050711), Color(0xFF160B27), Color(0xFF080B18)],
     ).createShader(rect));
-    final center = Offset(size.width / 2, size.height * .48);
-    final radius = size.width * .34;
-    final colors = style == 0
-        ? const [Color(0xFF00F5D4), Color(0xFFFF3CAC), Color(0xFF7B61FF)]
-        : const [Color(0xFFFF6B35), Color(0xFFFFD166), Color(0xFFEF476F)];
-
-    final glow = Paint()..color = colors[0].withValues(alpha: .10)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28);
-    canvas.drawCircle(center, radius * 1.16, glow);
-
-    const count = 84;
-    for (var i = 0; i < count; i++) {
-      final angle = (i / count) * math.pi * 2 + time * .24;
-      final gap = (angle - (time * .8) % (math.pi * 2)).abs();
-      final normalizedGap = math.min(gap, math.pi * 2 - gap);
-      if (normalizedGap < .19) continue;
-      final inner = radius * .91;
-      final outer = radius * (1.08 + .035 * math.sin(time * 3 + i));
-      final a = Offset(center.dx + math.cos(angle) * inner, center.dy + math.sin(angle) * inner);
-      final b = Offset(center.dx + math.cos(angle) * outer, center.dy + math.sin(angle) * outer);
-      final paint = Paint()
-        ..color = colors[i % colors.length].withValues(alpha: .95)
-        ..strokeWidth = 2.4
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(a, b, paint);
-    }
-
-    canvas.drawCircle(center, radius * .89, Paint()
+    final c = Offset(size.width / 2, size.height * .49);
+    final r = size.width * .32;
+    final t = time;
+    final bounds = Rect.fromLTWH(size.width * .12, size.height * .18,
+        size.width * .76, size.height * .64);
+    canvas.drawRect(bounds, Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = Colors.white.withValues(alpha: .15));
+      ..strokeWidth = 2
+      ..color = Colors.white.withValues(alpha: .22));
 
-    for (var i = 0; i < 5; i++) {
-      final orbit = radius * (.18 + i * .13);
-      final angle = time * (1.2 + i * .13) * (i.isEven ? 1 : -1) + i * 2.1;
-      final point = Offset(center.dx + math.cos(angle) * orbit,
-          center.dy + math.sin(angle) * orbit);
-      final ballRadius = 5.5 + (i % 2) * 2.5;
-      final ballPaint = Paint()
-        ..color = colors[i % colors.length]
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-      canvas.drawCircle(point, ballRadius * 1.8, ballPaint);
-      canvas.drawCircle(point, ballRadius, Paint()..color = colors[i % colors.length]);
-      canvas.drawCircle(point.translate(-2, -2), ballRadius * .28,
-          Paint()..color = Colors.white.withValues(alpha: .8));
+    switch (style) {
+      case 0: // Balls enter a rotating ring and split into four new colours.
+        ring(canvas, c, r, t * 1.15, Colors.white, gap: .56, stroke: 7);
+        ring(canvas, c, r * .57, -t * 1.7, palette[2], gap: .85, stroke: 6);
+        for (var i = 0; i < 7; i++) {
+          final birth = i * 1.35;
+          final age = t - birth;
+          if (age < 0) continue;
+          final cycle = age % 3.8;
+          if (cycle < .72) {
+            final a = -math.pi / 2 + cycle * 1.6;
+            final p = Offset(c.dx + math.cos(a) * r * 1.24,
+                c.dy + math.sin(a) * r * 1.24);
+            ball(canvas, p, 6, palette[i % palette.length]);
+          } else {
+            final phase = cycle - .72;
+            for (var k = 0; k < 4; k++) {
+              final a = k * math.pi / 2 + i * .7 + phase * (k.isEven ? 1 : -1);
+              final distance = 9 + phase * 25;
+              final p = Offset(c.dx + math.cos(a) * distance,
+                  c.dy + math.sin(a) * distance);
+              ball(canvas, p, 4.5, palette[(i + k + 1) % palette.length]);
+            }
+          }
+        }
+        break;
+      case 1: // Twin rotating loops.
+        for (var i = 0; i < 2; i++) {
+          final cc = c.translate(0, (i == 0 ? -1 : 1) * r * .64);
+          ring(canvas, cc, r * .66, t * (i == 0 ? 1.1 : -1.25),
+              palette[i], gap: .7, stroke: 8);
+          final a = t * (i == 0 ? 1.4 : -1.6);
+          ball(canvas, cc.translate(math.cos(a) * r * .66,
+              math.sin(a) * r * .66), 7, palette[(i + 2) % palette.length]);
+        }
+        break;
+      case 2: // Colourful shapes falling into a sorting box.
+        canvas.drawLine(Offset(bounds.left, bounds.bottom),
+            Offset(bounds.right, bounds.bottom), Paint()
+              ..color = Colors.white70 ..strokeWidth = 5);
+        for (var i = 0; i < 24; i++) {
+          final x = bounds.left + ((i * 47) % 257) / 257 * bounds.width;
+          final y = bounds.top + ((t * 75 + i * 61) % bounds.height);
+          polygon(canvas, Offset(x, y), 7 + (i % 3) * 2,
+              3 + i % 4, t * (i.isEven ? 1 : -1) + i,
+              palette[i % palette.length]);
+        }
+        break;
+      case 3: // Rotating bars and bouncing particles.
+        for (var i = 0; i < 6; i++) {
+          final a = t * (i.isEven ? 1.15 : -1.05) + i * math.pi / 6;
+          final p1 = c.translate(math.cos(a) * r * .9, math.sin(a) * r * .9);
+          final p2 = c.translate(-math.cos(a) * r * .9, -math.sin(a) * r * .9);
+          canvas.drawLine(p1, p2, Paint()
+            ..color = palette[i] ..strokeWidth = 5 ..strokeCap = StrokeCap.round);
+        }
+        for (var i = 0; i < 8; i++) {
+          final a = t * (1.4 + i * .05) + i * 2.4;
+          final d = r * (.25 + .65 * (.5 + .5 * math.sin(t * 2 + i)));
+          ball(canvas, c.translate(math.cos(a) * d, math.sin(a) * d),
+              4.5, palette[i % palette.length]);
+        }
+        canvas.drawCircle(c, 8, Paint()..color = Colors.white70);
+        break;
+      case 4: // Pinball with bumpers.
+        for (var i = 0; i < 7; i++) {
+          final bx = bounds.left + (i % 3 + 1) * bounds.width / 4;
+          final by = bounds.top + (i ~/ 3 + 1) * bounds.height / 3.5;
+          canvas.drawCircle(Offset(bx, by), 12, Paint()
+            ..color = palette[i % palette.length].withValues(alpha: .7));
+        }
+        final x = c.dx + math.sin(t * 2.1) * r * .65;
+        final y = bounds.top + ((t * 110) % bounds.height);
+        ball(canvas, Offset(x, y), 8, palette[(t * 2).floor() % palette.length]);
+        break;
+      case 5: // Spiral funnel.
+        for (var i = 0; i < 5; i++) {
+          final rr = r * (1 - i * .16);
+          canvas.drawArc(Rect.fromCircle(center: c, radius: rr),
+              t * (i.isEven ? 1 : -1) + .4, math.pi * 1.65, false,
+              Paint()..style = PaintingStyle.stroke
+                ..strokeWidth = 5 ..color = palette[i]);
+        }
+        for (var i = 0; i < 12; i++) {
+          final phase = t * 1.7 + i * math.pi / 6;
+          final rr = r * (.12 + .75 * ((i * .13 + t * .17) % 1));
+          ball(canvas, c.translate(math.cos(phase) * rr,
+              math.sin(phase) * rr), 4, palette[i % palette.length]);
+        }
+        break;
+      case 6: // Orbital marbles.
+        for (var i = 0; i < 5; i++) {
+          final rr = r * (.2 + i * .17);
+          canvas.drawCircle(c, rr, Paint()
+            ..style = PaintingStyle.stroke ..strokeWidth = 1.5
+            ..color = palette[i].withValues(alpha: .55));
+          final a = t * (i.isEven ? 1 : -1) * (1 + i * .12) + i;
+          ball(canvas, c.translate(math.cos(a) * rr, math.sin(a) * rr),
+              6, palette[i]);
+        }
+        break;
+      default: // Lava balls collide and pulse.
+        for (var i = 0; i < 14; i++) {
+          final x = c.dx + math.sin(t * (1 + i * .07) + i) * r * .78;
+          final y = c.dy + math.cos(t * (1.3 + i * .04) + i * 2) * r * .78;
+          ball(canvas, Offset(x, y), 5 + (i % 3), palette[i % palette.length]);
+        }
+        break;
     }
-
-    final pulse = .5 + .5 * math.sin(time * 2.4);
-    final centerPaint = Paint()..color = colors[1].withValues(alpha: .18 + pulse * .16);
-    canvas.drawCircle(center, radius * (.13 + pulse * .035), centerPaint);
-    canvas.drawCircle(center, radius * .055, Paint()..color = Colors.white.withValues(alpha: .9));
   }
 
   @override
