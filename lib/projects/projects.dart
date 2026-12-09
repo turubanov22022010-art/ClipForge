@@ -149,8 +149,10 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   int? _audioSize;
   String? _audioError;
   bool _transcribing = false;
-  int _transcribedChunks = 0;
-  int _totalChunks = 0;
+  int _transcriptionPercent = 0;
+  bool _downloadingWhisperModel = false;
+  bool _whisperModelReady = false;
+  String _transcriptionModel = 'base';
   String? _transcriptionError;
   String _transcriptionLanguage = 'auto';
   TranscriptDocument? _transcript;
@@ -162,6 +164,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     _initializeVideo();
     _probeMedia();
     _loadAudioArtifacts();
+    _checkWhisperModel();
   }
 
   Future<void> _probeMedia() async {
@@ -214,24 +217,51 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     }
   }
 
+
+  Future<void> _checkWhisperModel() async {
+    try {
+      final ready = await LocalWhisperTranscriptionProvider().isModelDownloaded(_transcriptionModel);
+      if (mounted) setState(() => _whisperModelReady = ready);
+    } catch (_) {
+      if (mounted) setState(() => _whisperModelReady = false);
+    }
+  }
+
+  Future<void> _downloadWhisperModel() async {
+    setState(() {
+      _downloadingWhisperModel = true;
+      _transcriptionError = null;
+    });
+    try {
+      await LocalWhisperTranscriptionProvider().downloadModel(_transcriptionModel);
+      if (mounted) {
+        setState(() => _whisperModelReady = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocale.text('Модель Whisper скачана и готова к работе офлайн.', 'Whisper model downloaded and ready for offline use.'))),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _transcriptionError = AppLocale.text('Не удалось скачать модель: ', 'Model download failed: ') + error.toString());
+    } finally {
+      if (mounted) setState(() => _downloadingWhisperModel = false);
+    }
+  }
+
   Future<void> _transcribeAudio() async {
     final path = _audioPath;
     if (path == null) return;
     setState(() {
       _transcribing = true;
-      _transcribedChunks = 0;
-      _totalChunks = 0;
+      _transcriptionPercent = 0;
       _transcriptionError = null;
     });
     try {
-      final transcript = await OpenAiCompatibleTranscriptionProvider().transcribe(
+      final transcript = await LocalWhisperTranscriptionProvider().transcribe(
         audioFilePath: path,
         language: _transcriptionLanguage,
-        onProgress: (completed, total) {
-          if (mounted) setState(() {
-            _transcribedChunks = completed;
-            _totalChunks = total;
-          });
+        modelId: _transcriptionModel,
+        onProgress: (percent) {
+          if (mounted) setState(() => _transcriptionPercent = percent);
         },
       );
       final output = File(p.join(p.dirname(widget.project.sourcePath), 'transcript.json'));
@@ -461,6 +491,41 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              value: _transcriptionModel,
+              decoration: InputDecoration(
+                labelText: AppLocale.text('Локальная модель Whisper', 'Local Whisper model'),
+                border: const OutlineInputBorder(),
+                helperText: AppLocale.text('Tiny — быстрее (~75 МБ), Base — баланс (~142 МБ), Small — точнее (~466 МБ).', 'Tiny — faster (~75 MB), Base — balanced (~142 MB), Small — more accurate (~466 MB).'),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'tiny', child: Text('Tiny · ~75 MB')),
+                DropdownMenuItem(value: 'base', child: Text('Base · ~142 MB')),
+                DropdownMenuItem(value: 'small', child: Text('Small · ~466 MB')),
+              ],
+              onChanged: (_transcribing || _downloadingWhisperModel) ? null : (value) {
+                if (value != null) {
+                  setState(() {
+                    _transcriptionModel = value;
+                    _whisperModelReady = false;
+                  });
+                  _checkWhisperModel();
+                }
+              },
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: (_downloadingWhisperModel || _transcribing || _whisperModelReady) ? null : _downloadWhisperModel,
+              icon: _downloadingWhisperModel
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_whisperModelReady ? Icons.check_circle_outline : Icons.download_rounded),
+              label: Text(_downloadingWhisperModel
+                  ? AppLocale.text('Скачивание модели…', 'Downloading model…')
+                  : _whisperModelReady
+                      ? AppLocale.text('Модель скачана', 'Model downloaded')
+                      : AppLocale.text('Скачать модель для офлайн-работы', 'Download model for offline use')),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
               value: _transcriptionLanguage,
               decoration: InputDecoration(
                 labelText: AppLocale.text('Язык речи', 'Speech language'),
@@ -477,16 +542,16 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             ),
             const SizedBox(height: 10),
             FilledButton.icon(
-              onPressed: _transcribing ? null : _transcribeAudio,
+              onPressed: (_transcribing || _downloadingWhisperModel || !_whisperModelReady) ? null : _transcribeAudio,
               icon: _transcribing
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.subtitles_rounded),
               label: Text(_transcribing
                   ? AppLocale.text(
-                      _totalChunks > 0 ? 'Распознавание ' + _transcribedChunks.toString() + ' / ' + _totalChunks.toString() + '…' : 'Распознавание…',
-                      _totalChunks > 0 ? 'Transcribing ' + _transcribedChunks.toString() + ' / ' + _totalChunks.toString() + '…' : 'Transcribing…',
+                      'Распознавание ' + _transcriptionPercent.toString() + '%…',
+                      'Transcribing ' + _transcriptionPercent.toString() + '%…',
                     )
-                  : AppLocale.text('Распознать речь', 'Transcribe speech')),
+                  : AppLocale.text('Распознать речь офлайн', 'Transcribe offline')),
             ),
           ],
           if (_audioError != null)
