@@ -38,6 +38,19 @@ class _SatisfyingVideoScreenState extends State<SatisfyingVideoScreen>
     )..repeat();
   }
 
+  Widget _gameChoice(int index, String ru, String en) {
+    return ChoiceChip(
+      label: Text(AppLocale.text(ru, en)),
+      selected: _style == index,
+      onSelected: _rendering ? null : (_) => setState(() {
+        _style = index;
+        _player?.pause();
+        _player = null;
+        _outputPath = null;
+      }),
+    );
+  }
+
   @override
   void dispose() {
     _preview.dispose();
