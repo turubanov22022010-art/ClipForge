@@ -86,8 +86,8 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         const filters = '[0:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[top];'
             '[1:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[bottom];'
             '[top][bottom]vstack=inputs=2[v]';
-        final cmd = '-y -ss ${start.toStringAsFixed(3)} -t ${len.toStringAsFixed(3)} -i ${q(main)} '
-            '-stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
+        final cmd = '-y -ss ${start.toStringAsFixed(3)} -i ${q(main)} '
+            '-ss 0 -stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
             '-t ${len.toStringAsFixed(3)} -c:v mpeg4 -q:v 5 -pix_fmt yuv420p '
             '-c:a aac -b:a 128k -movflags +faststart ${q(out.path)}';
         await ff(cmd, tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
