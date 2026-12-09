@@ -64,7 +64,6 @@ class LocalWhisperTranscriptionProvider implements TranscriptionProvider {
       audioPath: audio.path,
       lang: language == null || language == 'auto' ? 'auto' : language,
       withSegments: true,
-      threads: 4,
       onProgress: onProgress,
     );
 
