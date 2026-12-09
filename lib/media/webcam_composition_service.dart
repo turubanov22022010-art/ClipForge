@@ -13,9 +13,9 @@ import 'package:path/path.dart' as p;
 class WebcamCompositionService {
   // 720p is intentionally used for the first mobile render pass. It keeps
   // FFmpeg's peak memory use reasonable on mid-range Android devices.
-  static const int outputWidth = 720;
-  static const int webcamPanelHeight = 480;
-  static const int gameplayPanelHeight = 800;
+  static const int outputWidth = 480;
+  static const int webcamPanelHeight = 320;
+  static const int gameplayPanelHeight = 534;
 
   Future<WebcamCompositionResult> detectAndCompose({
     required String sourceVideoPath,
@@ -55,61 +55,67 @@ class WebcamCompositionService {
         duration: duration,
       );
 
-      onStatus?.call('Собираю вертикальное видео 720×1280…');
+      onStatus?.call('Собираю вертикальное видео 480×854…');
 
-      // Split the decoded input once. Both output panels then share the same
-      // decoder instead of opening two independent source pipelines.
-      // Downscale gameplay before delogo so the filter never processes 4K
-      // frames. The output is 720x1280 to limit peak memory and encoder load.
-      final scale = outputWidth / sourceWidth;
-      final logoX = (crop.left * scale).round().clamp(0, outputWidth - 2);
-      final logoY = (crop.top * scale).round().clamp(0, 100000);
-      final logoW = (crop.width * scale).round().clamp(2, outputWidth - logoX);
-      final logoH = (crop.height * scale).round().clamp(2, 100000);
-      final gameplayScaledWidth =
-          (gameplayPanelHeight * sourceWidth / sourceHeight).ceil();
+      // Render each panel in a separate, short-lived FFmpeg process. This
+      // avoids keeping two full-resolution filter branches alive at once,
+      // which caused native crashes on some Android devices.
+      final temporaryDirectory = Directory(p.join(workDirectory.path, 'render'));
+      await temporaryDirectory.create(recursive: true);
+      final webcamPanel = File(p.join(temporaryDirectory.path, 'webcam.mp4'));
+      final gameplayPanel = File(p.join(temporaryDirectory.path, 'gameplay.mp4'));
+      if (await webcamPanel.exists()) await webcamPanel.delete();
+      if (await gameplayPanel.exists()) await gameplayPanel.delete();
+
+      final cropLeft = crop.left - (crop.left % 2);
+      final cropTop = crop.top - (crop.top % 2);
+      final cropWidth = math.max(2, crop.width - (crop.width % 2));
+      final cropHeight = math.max(2, crop.height - (crop.height % 2));
       final sourceArgument = _quotePath(source.absolute.path);
+      final webcamArgument = _quotePath(webcamPanel.absolute.path);
+      final gameplayArgument = _quotePath(gameplayPanel.absolute.path);
       final outputArgument = _quotePath(output.absolute.path);
 
-      final filter = '[0:v]split=2[websrc][gamesrc];' +
-          '[websrc]crop=' +
-          crop.width.toString() + ':' + crop.height.toString() + ':' +
-          crop.left.toString() + ':' + crop.top.toString() +
-          ',scale=' + outputWidth.toString() + ':' +
+      onStatus?.call('Обрабатываю веб-камеру…');
+      final webcamCommand = '-y -i ' + sourceArgument +
+          ' -an -vf "crop=' + cropWidth.toString() + ':' +
+          cropHeight.toString() + ':' + cropLeft.toString() + ':' +
+          cropTop.toString() + ',scale=' + outputWidth.toString() + ':' +
           webcamPanelHeight.toString() +
-          ':force_original_aspect_ratio=decrease,' +
-          'pad=' + outputWidth.toString() + ':' +
-          webcamPanelHeight.toString() + ':(ow-iw)/2:(oh-ih)/2,setsar=1[webcam];' +
-          '[gamesrc]scale=' + outputWidth.toString() + ':-2:flags=fast_bilinear' +
-          ',delogo=x=' + logoX.toString() +
-          ':y=' + logoY.toString() +
-          ':w=' + logoW.toString() +
-          ':h=' + logoH.toString() +
-          ':show=0,scale=' + gameplayScaledWidth.toString() + ':' +
-          gameplayPanelHeight.toString() +
-          ':force_original_aspect_ratio=increase,' +
-          'crop=' + outputWidth.toString() + ':' +
-          gameplayPanelHeight.toString() +
-          ',setsar=1[gameplay];' +
-          '[webcam][gameplay]vstack=inputs=2[v]';
+          ':force_original_aspect_ratio=decrease,pad=' +
+          outputWidth.toString() + ':' + webcamPanelHeight.toString() +
+          ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p"' +
+          ' -c:v mpeg4 -q:v 8 -threads 1 -r 30 ' + webcamArgument;
+      await _executeChecked(webcamCommand, webcamPanel, 'Не удалось обработать веб-камеру.');
 
-      final command = '-y -i ' + sourceArgument +
-          ' -filter_complex_threads 1 -filter_complex "' + filter + '"' +
-          ' -map "[v]" -map "0:a?"' +
-          ' -c:v mpeg4 -q:v 7 -threads 1 -pix_fmt yuv420p -r 30' +
-          ' -c:a aac -b:a 128k -movflags +faststart' +
-          ' ' + outputArgument;
+      onStatus?.call('Обрабатываю игровой экран…');
+      final gameplayCommand = '-y -i ' + sourceArgument +
+          ' -an -vf "scale=' + outputWidth.toString() + ':' +
+          gameplayPanelHeight.toString() +
+          ':force_original_aspect_ratio=increase,crop=' +
+          outputWidth.toString() + ':' + gameplayPanelHeight.toString() +
+          ',setsar=1,fps=30,format=yuv420p"' +
+          ' -c:v mpeg4 -q:v 8 -threads 1 -r 30 ' + gameplayArgument;
+      await _executeChecked(
+        gameplayCommand,
+        gameplayPanel,
+        'Не удалось обработать игровой экран.',
+      );
 
-      final session = await FFmpegKit.execute(command);
-      final returnCode = await session.getReturnCode();
-      if (!ReturnCode.isSuccess(returnCode)) {
-        throw WebcamCompositionException(
-          await _ffmpegError(session, 'FFmpeg не смог собрать вертикальное видео.'),
-        );
-      }
-      if (!await output.exists() || await output.length() < 1024) {
-        throw const WebcamCompositionException('FFmpeg завершился без готового видеофайла.');
-      }
+      onStatus?.call('Объединяю две дорожки…');
+      final combineCommand = '-y -i ' + webcamArgument +
+          ' -i ' + gameplayArgument +
+          ' -i ' + sourceArgument +
+          ' -filter_complex "[0:v][1:v]vstack=inputs=2[v]"' +
+          ' -map "[v]" -map "2:a?" -c:v mpeg4 -q:v 8' +
+          ' -threads 1 -pix_fmt yuv420p -r 30' +
+          ' -c:a aac -b:a 96k -shortest -movflags +faststart ' +
+          outputArgument;
+      await _executeChecked(
+        combineCommand,
+        output,
+        'Не удалось объединить панели в вертикальное видео.',
+      );
 
       return WebcamCompositionResult(
         outputPath: output.path,
@@ -128,6 +134,10 @@ class WebcamCompositionService {
     } finally {
       if (await framesDirectory.exists()) {
         await framesDirectory.delete(recursive: true);
+      }
+      final renderDirectory = Directory(p.join(workDirectory.path, 'render'));
+      if (await renderDirectory.exists()) {
+        await renderDirectory.delete(recursive: true);
       }
     }
   }
@@ -272,6 +282,22 @@ class WebcamCompositionService {
       sampledFrames: frames.length,
       detectedFaceFrames: detectedFaceFrames,
     );
+  }
+
+
+  Future<void> _executeChecked(
+    String command,
+    File expectedOutput,
+    String fallback,
+  ) async {
+    final session = await FFmpegKit.execute(command);
+    final returnCode = await session.getReturnCode();
+    if (!ReturnCode.isSuccess(returnCode)) {
+      throw WebcamCompositionException(await _ffmpegError(session, fallback));
+    }
+    if (!await expectedOutput.exists() || await expectedOutput.length() < 1024) {
+      throw WebcamCompositionException(fallback);
+    }
   }
 
   Future<String> _ffmpegError(dynamic session, String fallback) async {
