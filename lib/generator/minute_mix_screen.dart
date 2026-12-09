@@ -49,8 +49,15 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
     if (!ReturnCode.isSuccess(await session.getReturnCode())) {
       final logs = await session.getLogs();
       final detail = logs.map((e) => e.getMessage()).where((e) => e.trim().isNotEmpty).toList();
-      throw StateError('$stage\n${detail.reversed.take(8).toList().reversed.join('\n')}');
+      throw StateError('$stage\\n${detail.reversed.take(8).toList().reversed.join('\\n')}');
     }
+  }
+
+  // Prefer Android hardware H.264; use software MPEG-4 when MediaCodec is unavailable.
+  Future<void> ffVideo(String hardwareCommand, String softwareCommand, String stage) async {
+    final hardware = await FFmpegKit.execute(hardwareCommand);
+    if (ReturnCode.isSuccess(await hardware.getReturnCode())) return;
+    await ff(softwareCommand, stage);
   }
 
   Future<void> stage(String text, double value) async {
@@ -97,15 +104,20 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         final relaxPath = relax[i % relax.length];
         final out = File(p.join(work.path, 'part_${i.toString().padLeft(3, '0')}.mp4'));
         // Scale to full half-height, then crop only horizontally. Narrow sources get side padding.
-        const filters = '[0:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[top];'
-            '[1:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[bottom];'
+        // 720x1280 reduces per-frame work substantially on mid-range phones.
+        const filters = '[0:v]scale=-2:640,pad=ceil(max(iw\\\\,720)/2)*2:640:(ow-iw)/2:0,crop=720:640:(iw-720)/2:0,setsar=1[top];'
+            '[1:v]scale=-2:640,pad=ceil(max(iw\\\\,720)/2)*2:640:(ow-iw)/2:0,crop=720:640:(iw-720)/2:0,setsar=1[bottom];'
             '[top][bottom]vstack=inputs=2,fps=30,setsar=1[v]';
-        final cmd = '-y -ss ${start.toStringAsFixed(3)} -i ${q(main)} '
+        final inputs = '-y -ss ${start.toStringAsFixed(3)} -i ${q(main)} '
             '-ss ${relaxStarts[relaxPath]!.toStringAsFixed(3)} -stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
-            '-t ${len.toStringAsFixed(3)} -r 30 -c:v mpeg4 -q:v 5 -pix_fmt yuv420p '
+            '-t ${len.toStringAsFixed(3)}';
+        final hardwareCmd = '$inputs -r 30 -c:v h264_mediacodec -b:v 4M -pix_fmt yuv420p '
             '-c:a aac -b:a 128k -movflags +faststart ${q(out.path)}';
-        await ff(cmd, tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
-        parts.add(out);
+        final softwareCmd = '$inputs -r 30 -c:v mpeg4 -q:v 5 -threads 0 -pix_fmt yuv420p '
+            '-c:a aac -b:a 128k -movflags +faststart ${q(out.path)}';
+        await ffVideo(hardwareCmd, softwareCmd,
+            tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
+                parts.add(out);
         await stage(tr('Сборка отрывков: ${i + 1}/$count', 'Rendering segments: ${i + 1}/$count'), .05 + .53 * (i + 1) / count);
       }
 
@@ -134,11 +146,11 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final b = StringBuffer()
         ..writeln('[Script Info]')
         ..writeln('ScriptType: v4.00+')
-        ..writeln('PlayResX: 1080')
-        ..writeln('PlayResY: 1920')
+        ..writeln('PlayResX: 720')
+        ..writeln('PlayResY: 1280')
         ..writeln('[V4+ Styles]')
         ..writeln('Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding')
-        ..writeln('Style: Mid,Arial,52,&H00FFFFFF,&H0000FFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,3,1,5,45,45,0,1')
+        ..writeln('Style: Mid,Arial,38,&H00FFFFFF,&H0000FFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,3,1,5,45,45,0,1')
         ..writeln('[Events]')
         ..writeln('Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
       for (final s in transcript.segments) {
@@ -149,7 +161,10 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       await stage(tr('Накладываю субтитры…', 'Burning subtitles…'), .9);
       final output = File(p.join(root.path, 'minute_mix_${DateTime.now().millisecondsSinceEpoch}.mp4'));
       final assPath = ass.path.replaceAll('\\', '/').replaceAll(':', r'\\:').replaceAll("'", r"\\'");
-      await ff('-y -i ${q(joined.path)} -vf "subtitles=\'$assPath\'" -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
+      final subtitleInput = '-y -i ${q(joined.path)} -vf "subtitles=\\'$assPath\\'"';
+      await ffVideo(
+          '$subtitleInput -c:v h264_mediacodec -b:v 4M -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
+          '$subtitleInput -c:v mpeg4 -q:v 4 -threads 0 -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
           tr('Ошибка наложения субтитров.', 'Subtitle rendering failed.'));
       if (!await output.exists() || await output.length() < 4096) throw StateError('Final MP4 was not created');
       if (mounted) setState(() { outputPath = output.path; progress = 1; status = tr('Готово: $count отрывков', 'Done: $count segments'); });
