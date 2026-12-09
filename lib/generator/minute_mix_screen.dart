@@ -42,14 +42,14 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
     });
   }
 
-  String q(String s) => '"\${s.replaceAll('\\\\', '/').replaceAll('"', r'\\"')}"';
+  String q(String s) => '"${s.replaceAll('\\', '/').replaceAll('"', r'\\"')}"';
 
   Future<void> ff(String command, String stage) async {
     final session = await FFmpegKit.execute(command);
     if (!ReturnCode.isSuccess(await session.getReturnCode())) {
       final logs = await session.getLogs();
       final detail = logs.map((e) => e.getMessage()).where((e) => e.trim().isNotEmpty).toList();
-      throw StateError('$stage\n\${detail.reversed.take(8).toList().reversed.join('\n')}');
+      throw StateError('$stage\n${detail.reversed.take(8).toList().reversed.join('\n')}');
     }
   }
 
@@ -64,15 +64,15 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final main = mainVideo!.path!;
       final relax = relaxVideos.map((e) => e.path!).toList()..shuffle(Random());
       await stage(tr('Читаю длительность…', 'Reading duration…'), .02);
-      final probe = await FFmpegKit.execute('-i \${q(main)} -hide_banner');
+      final probe = await FFmpegKit.execute('-i ${q(main)} -hide_banner');
       final logs = await probe.getAllLogsAsString();
-      final match = RegExp(r'Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)').firstMatch(logs);
+      final match = RegExp(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(logs);
       if (match == null) throw StateError(tr('Не удалось определить длительность видео.', 'Could not read video duration.'));
       final duration = int.parse(match.group(1)!) * 3600 + int.parse(match.group(2)!) * 60 + double.parse(match.group(3)!);
       final app = await getApplicationDocumentsDirectory();
       final root = Directory(p.join(app.path, 'ClipForge', 'minute_mix'));
       await root.create(recursive: true);
-      final work = Directory(p.join(root.path, 'job_\${DateTime.now().millisecondsSinceEpoch}'));
+      final work = Directory(p.join(root.path, 'job_${DateTime.now().millisecondsSinceEpoch}'));
       await work.create(recursive: true);
       final count = (duration / 60).ceil();
       final parts = <File>[];
@@ -81,24 +81,24 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         final start = i * 60.0;
         final len = min(60.0, duration - start);
         final relaxPath = relax[i % relax.length];
-        final out = File(p.join(work.path, 'part_\${i.toString().padLeft(3, '0')}.mp4'));
+        final out = File(p.join(work.path, 'part_${i.toString().padLeft(3, '0')}.mp4'));
         // Scale to full half-height, then crop only horizontally. Narrow sources get side padding.
-        const filters = '[0:v]scale=-2:960,pad=ceil(max(iw\\\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[top];'
-            '[1:v]scale=-2:960,pad=ceil(max(iw\\\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[bottom];'
+        const filters = '[0:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[top];'
+            '[1:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[bottom];'
             '[top][bottom]vstack=inputs=2[v]';
-        final cmd = '-y -ss \${start.toStringAsFixed(3)} -t \${len.toStringAsFixed(3)} -i \${q(main)} '
-            '-stream_loop -1 -i \${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
-            '-t \${len.toStringAsFixed(3)} -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p '
-            '-c:a aac -b:a 128k -shortest -movflags +faststart \${q(out.path)}';
-        await ff(cmd, tr('Ошибка сборки отрывка \${i + 1}', 'Failed to render segment \${i + 1}'));
+        final cmd = '-y -ss ${start.toStringAsFixed(3)} -t ${len.toStringAsFixed(3)} -i ${q(main)} '
+            '-stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
+            '-t ${len.toStringAsFixed(3)} -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p '
+            '-c:a aac -b:a 128k -shortest -movflags +faststart ${q(out.path)}';
+        await ff(cmd, tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
         parts.add(out);
-        await stage(tr('Сборка отрывков: \${i + 1}/$count', 'Rendering segments: \${i + 1}/$count'), .05 + .53 * (i + 1) / count);
+        await stage(tr('Сборка отрывков: ${i + 1}/$count', 'Rendering segments: ${i + 1}/$count'), .05 + .53 * (i + 1) / count);
       }
 
       final list = File(p.join(work.path, 'concat.txt'));
-      await list.writeAsString(parts.map((f) => "file '\${f.path.replaceAll("'", r"'\''")}'").join('\n'));
+      await list.writeAsString(parts.map((f) => "file '${f.path.replaceAll("'", r"'\''")}'").join('\n'));
       final joined = File(p.join(work.path, 'joined.mp4'));
-      await ff('-y -f concat -safe 0 -i \${q(list.path)} -c copy \${q(joined.path)}', tr('Ошибка объединения частей.', 'Failed to join segments.'));
+      await ff('-y -f concat -safe 0 -i ${q(list.path)} -c copy ${q(joined.path)}', tr('Ошибка объединения частей.', 'Failed to join segments.'));
       await stage(tr('Извлекаю речь и распознаю субтитры…', 'Extracting speech and transcribing…'), .62);
 
       final audio = await AudioExtractionService().extractSpeechAudio(sourceVideoPath: main, projectDirectory: work.path);
@@ -114,7 +114,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
 
       String stamp(int ms) {
         final cs = ms ~/ 10;
-        return '\${cs ~/ 360000}:\${((cs ~/ 6000) % 60).toString().padLeft(2, '0')}:\${((cs ~/ 100) % 60).toString().padLeft(2, '0')}.\${(cs % 100).toString().padLeft(2, '0')}';
+        return '${cs ~/ 360000}:${((cs ~/ 6000) % 60).toString().padLeft(2, '0')}:${((cs ~/ 100) % 60).toString().padLeft(2, '0')}.${(cs % 100).toString().padLeft(2, '0')}';
       }
       final ass = File(p.join(work.path, 'subs.ass'));
       final b = StringBuffer()
@@ -128,14 +128,14 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         ..writeln('[Events]')
         ..writeln('Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
       for (final s in transcript.segments) {
-        final text = s.text.replaceAll(r'\\', r'\\\\').replaceAll('{', r'\\{').replaceAll('}', r'\\}').replaceAll('\n', ' ');
-        b.writeln('Dialogue: 0,\${stamp(s.startMs)},\${stamp(s.endMs)},Mid,,0,0,0,,$text');
+        final text = s.text.replaceAll('\\', r'\\').replaceAll('{', r'\\{').replaceAll('}', r'\\}').replaceAll('\n', ' ');
+        b.writeln('Dialogue: 0,${stamp(s.startMs)},${stamp(s.endMs)},Mid,,0,0,0,,$text');
       }
       await ass.writeAsString(b.toString(), flush: true);
       await stage(tr('Накладываю субтитры…', 'Burning subtitles…'), .9);
-      final output = File(p.join(root.path, 'minute_mix_\${DateTime.now().millisecondsSinceEpoch}.mp4'));
-      final assPath = ass.path.replaceAll('\\\\', '/').replaceAll(':', r'\\:').replaceAll("'", r"\\'");
-      await ff('-y -i \${q(joined.path)} -vf "subtitles=\'$assPath\'" -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a copy -movflags +faststart \${q(output.path)}',
+      final output = File(p.join(root.path, 'minute_mix_${DateTime.now().millisecondsSinceEpoch}.mp4'));
+      final assPath = ass.path.replaceAll('\\', '/').replaceAll(':', r'\\:').replaceAll("'", r"\\'");
+      await ff('-y -i ${q(joined.path)} -vf "subtitles=\'$assPath\'" -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
           tr('Ошибка наложения субтитров.', 'Subtitle rendering failed.'));
       if (!await output.exists() || await output.length() < 4096) throw StateError('Final MP4 was not created');
       if (mounted) setState(() { outputPath = output.path; progress = 1; status = tr('Готово: $count отрывков', 'Done: $count segments'); });
@@ -159,7 +159,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       Card(child: ListTile(
         leading: const Icon(Icons.spa, color: Color(0xFF55D6B0)),
         title: Text(tr('Расслабляющие видео', 'Relaxing videos')),
-        subtitle: Text(tr('Выбрано файлов: \${relaxVideos.length}', 'Files selected: \${relaxVideos.length}')),
+        subtitle: Text(tr('Выбрано файлов: ${relaxVideos.length}', 'Files selected: ${relaxVideos.length}')),
         trailing: IconButton(onPressed: busy ? null : pickRelax, icon: const Icon(Icons.video_library)),
       )),
       const SizedBox(height: 12),
