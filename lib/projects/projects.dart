@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:media_metadata/media_metadata.dart';
 import '../media/audio_extraction_service.dart';
+import '../media/webcam_composition_service.dart';
 import '../ai/transcription_service.dart';
 import '../subtitles/transcript.dart';
 import '../app_locale.dart';
@@ -156,6 +157,11 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   String? _transcriptionError;
   String _transcriptionLanguage = 'auto';
   TranscriptDocument? _transcript;
+  bool _composingWebcam = false;
+  String? _compositionStatus;
+  String? _compositionError;
+  String? _compositionPath;
+  VideoPlayerController? _compositionController;
 
   @override
   void initState() {
@@ -164,6 +170,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     _initializeVideo();
     _probeMedia();
     _loadAudioArtifacts();
+    _loadExistingComposition();
     _checkWhisperModel();
   }
 
@@ -299,6 +306,92 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     }
   }
 
+
+  Future<void> _loadExistingComposition() async {
+    final output = File(p.join(
+      p.dirname(widget.project.sourcePath),
+      'output',
+      'vertical_webcam.mp4',
+    ));
+    if (await output.exists()) {
+      await _initializeCompositionPreview(output.path);
+    }
+  }
+
+  Future<void> _initializeCompositionPreview(String path) async {
+    final controller = VideoPlayerController.file(File(path));
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      final previous = _compositionController;
+      setState(() {
+        _compositionController = controller;
+        _compositionPath = path;
+      });
+      await previous?.dispose();
+    } catch (_) {
+      await controller.dispose();
+      if (mounted) {
+        setState(() => _compositionPath = path);
+      }
+    }
+  }
+
+  Future<void> _composeWebcam() async {
+    if (!_ready || _composingWebcam) return;
+    await _controller.pause();
+    setState(() {
+      _composingWebcam = true;
+      _compositionError = null;
+      _compositionStatus = AppLocale.text(
+        'Подготовка анализа веб-камеры…',
+        'Preparing webcam analysis…',
+      );
+    });
+    try {
+      final result = await WebcamCompositionService().detectAndCompose(
+        sourceVideoPath: widget.project.sourcePath,
+        projectDirectory: p.dirname(widget.project.sourcePath),
+        sourceWidth: _controller.value.size.width.round(),
+        sourceHeight: _controller.value.size.height.round(),
+        duration: _controller.value.duration,
+        onStatus: (status) {
+          if (mounted) setState(() => _compositionStatus = status);
+        },
+      );
+      await _initializeCompositionPreview(result.outputPath);
+      if (mounted) {
+        setState(() {
+          _compositionStatus = AppLocale.text(
+            'Готово: вебка отделена, вертикальный ролик собран.',
+            'Done: webcam extracted and vertical video rendered.',
+          );
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocale.text(
+              'Вертикальный ролик создан.',
+              'Vertical video created.',
+            )),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _compositionError = error.toString();
+          _compositionStatus = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _composingWebcam = false);
+    }
+  }
+
   Future<void> _initializeVideo() async {
     try {
       await _controller.initialize();
@@ -317,6 +410,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _compositionController?.dispose();
     super.dispose();
   }
 
@@ -464,6 +558,112 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
             value: project.mode == ClipForgeMode.original
                 ? AppLocale.text('Оригинальный контент', 'Original Content')
                 : AppLocale.text('Расслабляющий фон', 'Relaxing Background'),
+          ),
+
+          const SizedBox(height: 22),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppLocale.text(
+                      'Веб-камера и вертикальный монтаж',
+                      'Webcam extraction and vertical edit',
+                    ),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    AppLocale.text(
+                      'Найдёт лицо в записи, вырежет область вебки, уберёт её исходный оверлей из игрового кадра и соберёт видео 9:16.',
+                      'Finds a face in the recording, crops the webcam area, removes the original overlay from gameplay, and renders a 9:16 video.',
+                    ),
+                    style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.45),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: (!_ready || _composingWebcam) ? null : _composeWebcam,
+                      icon: _composingWebcam
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.crop_free_rounded),
+                      label: Text(_composingWebcam
+                          ? AppLocale.text('Обработка видео…', 'Processing video…')
+                          : AppLocale.text('Автоматически отделить веб-камеру', 'Detect webcam and compose')),
+                    ),
+                  ),
+                  if (_compositionStatus != null) ...[
+                    const SizedBox(height: 10),
+                    if (_composingWebcam) const LinearProgressIndicator(),
+                    const SizedBox(height: 7),
+                    Text(
+                      _compositionStatus!,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                  if (_compositionError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      _compositionError!,
+                      style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, height: 1.4),
+                    ),
+                  ],
+                  if (_compositionPath != null) ...[
+                    const SizedBox(height: 14),
+                    _InfoRow(
+                      label: AppLocale.text('Результат', 'Output'),
+                      value: 'output/vertical_webcam.mp4',
+                    ),
+                    if (_compositionController != null &&
+                        _compositionController!.value.isInitialized) ...[
+                      const SizedBox(height: 10),
+                      Center(
+                        child: SizedBox(
+                          width: 220,
+                          child: AspectRatio(
+                            aspectRatio: 9 / 16,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: VideoPlayer(_compositionController!),
+                            ),
+                          ),
+                        ),
+                      ),
+                      VideoProgressIndicator(
+                        _compositionController!,
+                        allowScrubbing: true,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      Center(
+                        child: IconButton.filledTonal(
+                          onPressed: () {
+                            final player = _compositionController!;
+                            if (player.value.isPlaying) {
+                              player.pause();
+                            } else {
+                              player.play();
+                            }
+                            setState(() {});
+                          },
+                          icon: Icon(
+                            _compositionController!.value.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
           ),
           _InfoRow(
             label: AppLocale.text('Создан', 'Created'),

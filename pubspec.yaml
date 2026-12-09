@@ -18,6 +18,7 @@ dependencies:
   media_metadata: ^2.2.2
   ffmpeg_kit_flutter_new_min: ^3.7.2
   whisper_ggml: ^2.14.1
+  google_mlkit_face_detection: ^0.14.0
 
 dev_dependencies:
   flutter_test:

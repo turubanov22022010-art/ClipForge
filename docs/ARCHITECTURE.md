@@ -54,7 +54,7 @@ The app depends on provider-neutral interfaces. Provider API keys must not be em
 
 ## Current implementation boundary
 
-The app supports persistent projects in both editing modes, selecting a video through the system file picker, copying that source into the app's private project directory, listing/opening saved projects, and previewing imported video with playback controls. The preview reads duration, frame dimensions, and aspect ratio from the media player. A separate metadata probe reads file size, frame rate, video codec and bitrate, audio codec, sample rate, and channel count when the source format exposes them. Speech-audio extraction is implemented with FFmpegKit's audio-only LGPL package. It writes `audio/speech.wav` and `audio/audio_metadata.json` inside each project. A provider-neutral transcript document and transcription interface are in place; a concrete speech-recognition provider, scene analysis, timeline editing, and export remain future implementation work. The planned YouTube discovery flow accepts a free-form search request written by the user; the AI will use that brief to search and rank candidate videos.
+The app supports persistent projects in both editing modes, selecting a video through the system file picker, copying that source into the app's private project directory, listing/opening saved projects, and previewing imported video with playback controls. The preview reads duration, frame dimensions, and aspect ratio from the media player. A separate metadata probe reads file size, frame rate, video codec and bitrate, audio codec, sample rate, and channel count when the source format exposes them. Speech-audio extraction is implemented with the shared FFmpegKit runtime. It writes `audio/speech.wav` and `audio/audio_metadata.json` inside each project. A provider-neutral transcript document and transcription interface are in place; a concrete speech-recognition provider, scene analysis, timeline editing, and export remain future implementation work. The planned YouTube discovery flow accepts a free-form search request written by the user; the AI will use that brief to search and rank candidate videos.
 
 
 ## Speech transcription
@@ -65,3 +65,10 @@ The app supports persistent projects in both editing modes, selecting a video th
 - Long WAV files are split into temporary 10-minute chunks to keep each upload below a conservative 24 MiB request limit. Returned segment timestamps are offset back into the original video timeline. Temporary chunks are deleted after transcription.
 - Completed results are stored as `transcript.json` in the project directory and loaded again when the project is reopened.
 - If the gateway rejects the route, model, or response format, the app surfaces the provider error; it never fabricates transcript data.
+
+
+## Webcam detection and vertical composition
+
+The first on-device composition pass samples frames from the first 90 seconds of a horizontal source video, runs Google ML Kit face detection, and clusters repeated face positions to infer a stable webcam crop. FFmpeg renders the crop into the upper 720 px of a 1080x1920 frame and the gameplay into the lower 1200 px. The detected overlay region is passed through FFmpeg's delogo filter on the gameplay branch to reduce duplicate webcam content. The rendered file is stored at \`output/vertical_webcam.mp4\` inside the project.
+
+This first pass extracts a rectangular webcam panel, not a transparent person cutout. It cannot reconstruct gameplay pixels hidden behind a baked-in webcam overlay. Detection can fail when the webcam is absent from the sampled opening, very small, heavily animated, or obstructed. A later editor pass should expose manual crop correction and optional person segmentation.
