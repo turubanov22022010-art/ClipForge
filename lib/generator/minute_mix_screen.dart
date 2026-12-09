@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_min/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min/return_code.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
 import '../ai/transcription_service.dart';
 import '../media/audio_extraction_service.dart';
 import '../app_locale.dart';
@@ -72,15 +74,31 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final relax = relaxVideos.map((e) => e.path!).toList()..shuffle(Random());
       await stage(tr('Читаю длительность…', 'Reading duration…'), .02);
       Future<double> readDuration(String path) async {
-        final probe = await FFmpegKit.execute('-i ${q(path)} -hide_banner');
-        final logs = await probe.getAllLogsAsString() ?? '';
-        final match = RegExp(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(logs);
-        if (match == null) {
-          throw StateError(tr('Не удалось определить длительность видео: ${p.basename(path)}', 'Could not read video duration: ${p.basename(path)}'));
+        final controller = VideoPlayerController.file(File(path));
+        try {
+          await controller.initialize().timeout(const Duration(seconds: 30));
+          final duration = controller.value.duration;
+          if (duration <= Duration.zero) {
+            throw StateError(tr(
+              'Файл не содержит корректную длительность: ${p.basename(path)}',
+              'The file has no valid duration: ${p.basename(path)}',
+            ));
+          }
+          return duration.inMilliseconds / 1000.0;
+        } on TimeoutException {
+          throw StateError(tr(
+            'Не удалось прочитать метаданные за 30 секунд: ${p.basename(path)}',
+            'Reading video metadata timed out after 30 seconds: ${p.basename(path)}',
+          ));
+        } catch (e) {
+          if (e is StateError) rethrow;
+          throw StateError(tr(
+            'Не удалось прочитать видео ${p.basename(path)}: $e',
+            'Could not read video ${p.basename(path)}: $e',
+          ));
+        } finally {
+          await controller.dispose();
         }
-        return int.parse(match.group(1)!) * 3600 +
-            int.parse(match.group(2)!) * 60 +
-            double.parse(match.group(3)!);
       }
       final duration = await readDuration(main);
       final relaxStarts = <String, double>{};
