@@ -160,8 +160,10 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       await ass.writeAsString(b.toString(), flush: true);
       await stage(tr('Накладываю субтитры…', 'Burning subtitles…'), .9);
       final output = File(p.join(root.path, 'minute_mix_${DateTime.now().millisecondsSinceEpoch}.mp4'));
-      final assPath = ass.path.replaceAll('\\', '/').replaceAll(':', r'\\:').replaceAll("'", r"\\'");
-      final subtitleInput = '-y -i ${q(joined.path)} -vf "subtitles=\\'$assPath\\'"';
+      // App-private paths contain no filter separators; pass the ASS path directly.
+      // Quoting inside the filter made FFmpeg parse the leading quote as an option.
+      final assPath = ass.path.replaceAll('\\', '/').replaceAll(':', r'\\:');
+      final subtitleInput = '-y -i ${q(joined.path)} -vf subtitles=$assPath';
       await ffVideo(
           '$subtitleInput -c:v h264_mediacodec -b:v 4M -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
           '$subtitleInput -c:v mpeg4 -q:v 4 -threads 0 -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
