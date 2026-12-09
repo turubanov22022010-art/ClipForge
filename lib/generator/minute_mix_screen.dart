@@ -146,6 +146,19 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
     }
   }
 
+  Future<void> saveOutput() async {
+    if (outputPath == null) return;
+    final destination = await FilePicker.platform.saveFile(
+      dialogTitle: tr('Сохранить итоговое видео', 'Save final video'),
+      fileName: p.basename(outputPath!),
+    );
+    if (destination == null || destination == outputPath) return;
+    await File(outputPath!).copy(destination);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('Видео сохранено.', 'Video saved.'))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(tr('Минутные нарезки', 'Minute Mix'))),
@@ -185,7 +198,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       if (error != null) ...[const SizedBox(height: 12), SelectableText(error!, style: const TextStyle(color: Colors.redAccent))],
       if (outputPath != null) ...[
         const SizedBox(height: 16),
-        Card(child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: Text(tr('Видео готово', 'Video ready')), subtitle: SelectableText(outputPath!))),
+        Card(child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: Text(tr('Видео готово', 'Video ready')), subtitle: SelectableText(outputPath!), trailing: IconButton(onPressed: saveOutput, icon: const Icon(Icons.save_alt)))),
       ],
       const SizedBox(height: 16),
       Text(tr('1080×1920: основной ролик сверху, случайный расслабляющий ролик снизу. Кадр обрезается по центру только по ширине, высота сохраняется. Субтитры — на стыке половин.', '1080×1920: main video on top, random relaxing video below. Center crop is horizontal only; full height is preserved. Subtitles are centered on the seam.'), style: const TextStyle(color: Colors.white38, fontSize: 12)),
