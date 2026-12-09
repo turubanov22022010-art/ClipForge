@@ -7,7 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_min/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min/return_code.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:video_player/video_player.dart';
+import 'package:media_metadata/media_metadata.dart';
 import '../ai/transcription_service.dart';
 import '../media/audio_extraction_service.dart';
 import '../app_locale.dart';
@@ -74,30 +74,30 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final relax = relaxVideos.map((e) => e.path!).toList()..shuffle(Random());
       await stage(tr('Читаю длительность…', 'Reading duration…'), .02);
       Future<double> readDuration(String path) async {
-        final controller = VideoPlayerController.file(File(path));
         try {
-          await controller.initialize().timeout(const Duration(seconds: 30));
-          final duration = controller.value.duration;
-          if (duration <= Duration.zero) {
+          // media_metadata uses Android MediaMetadataRetriever/MediaExtractor;
+          // it reads container metadata without initializing a playback decoder.
+          final metadata = await MediaMetadata.read(path)
+              .timeout(const Duration(seconds: 30));
+          final duration = metadata?.duration;
+          if (duration == null || duration <= Duration.zero) {
             throw StateError(tr(
-              'Файл не содержит корректную длительность: ${p.basename(path)}',
-              'The file has no valid duration: ${p.basename(path)}',
+              'Android не вернул длительность файла: ${p.basename(path)}',
+              'Android returned no duration for: ${p.basename(path)}',
             ));
           }
           return duration.inMilliseconds / 1000.0;
         } on TimeoutException {
           throw StateError(tr(
-            'Не удалось прочитать метаданные за 30 секунд: ${p.basename(path)}',
-            'Reading video metadata timed out after 30 seconds: ${p.basename(path)}',
+            'Чтение метаданных превысило 30 секунд: ${p.basename(path)}',
+            'Metadata read timed out after 30 seconds: ${p.basename(path)}',
           ));
         } catch (e) {
           if (e is StateError) rethrow;
           throw StateError(tr(
-            'Не удалось прочитать видео ${p.basename(path)}: $e',
-            'Could not read video ${p.basename(path)}: $e',
+            'Не удалось прочитать длительность ${p.basename(path)}: $e',
+            'Could not read duration for ${p.basename(path)}: $e',
           ));
-        } finally {
-          await controller.dispose();
         }
       }
       final duration = await readDuration(main);
