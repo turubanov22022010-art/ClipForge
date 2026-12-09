@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'ai/gateway_settings_screen.dart';
 import 'app_locale.dart';
 import 'projects/projects.dart';
+import 'generator/satisfying_video_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -123,23 +124,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 28),
                   _ModeCard(
-                    icon: Icons.videocam_rounded,
-                    title: AppLocale.text('Оригинальный контент', 'Original Content'),
-                    description:
-                        AppLocale.text('Сохраните исходный геймплей или видео. Разместите веб-камеру, добавьте субтитры и соберите вертикальный ролик.', 'Keep the original gameplay or footage. Arrange the webcam, add subtitles, and build a vertical edit.'),
-                    accent: const Color(0xFF9B7BFF),
-                    tag: AppLocale.text('ИСХОДНОЕ ВИДЕО', 'SOURCE VIDEO'),
-                    onTap: () => _createProject(ClipForgeMode.original),
-                  ),
-                  const SizedBox(height: 14),
-                  _ModeCard(
-                    icon: Icons.spa_rounded,
-                    title: AppLocale.text('Расслабляющий фон', 'Relaxing Background'),
-                    description:
-                        AppLocale.text('Совместите говорящего с приятными или игровыми фрагментами, подобранными по смыслу речи.', 'Pair the speaker with satisfying or gameplay clips selected to match what is being said.'),
+                    icon: Icons.auto_awesome_rounded,
+                    title: AppLocale.text('Генератор залипательных видео', 'Satisfying video generator'),
+                    description: AppLocale.text(
+                      'Создавайте игровые анимации для нижней части Shorts: шарики, кольца, физика и яркие эффекты.',
+                      'Create game-like animations for the bottom half of Shorts: balls, rings, physics and vivid effects.',
+                    ),
                     accent: const Color(0xFF55D6B0),
-                    tag: AppLocale.text('УМНЫЙ ФОН', 'SMART BACKGROUND'),
-                    onTap: () => _createProject(ClipForgeMode.relaxing),
+                    tag: AppLocale.text('НОВАЯ ФУНКЦИЯ', 'NEW FEATURE'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const SatisfyingVideoScreen()),
+                    ),
                   ),
                   const SizedBox(height: 30),
                   _SectionHeader(
