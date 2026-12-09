@@ -64,11 +64,25 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final main = mainVideo!.path!;
       final relax = relaxVideos.map((e) => e.path!).toList()..shuffle(Random());
       await stage(tr('Читаю длительность…', 'Reading duration…'), .02);
-      final probe = await FFmpegKit.execute('-i ${q(main)} -hide_banner');
-      final logs = await probe.getAllLogsAsString() ?? '';
-      final match = RegExp(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(logs);
-      if (match == null) throw StateError(tr('Не удалось определить длительность видео.', 'Could not read video duration.'));
-      final duration = int.parse(match.group(1)!) * 3600 + int.parse(match.group(2)!) * 60 + double.parse(match.group(3)!);
+      Future<double> readDuration(String path) async {
+        final probe = await FFmpegKit.execute('-i ${q(path)} -hide_banner');
+        final logs = await probe.getAllLogsAsString() ?? '';
+        final match = RegExp(r'Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)').firstMatch(logs);
+        if (match == null) {
+          throw StateError(tr('Не удалось определить длительность видео: ${p.basename(path)}', 'Could not read video duration: ${p.basename(path)}'));
+        }
+        return int.parse(match.group(1)!) * 3600 +
+            int.parse(match.group(2)!) * 60 +
+            double.parse(match.group(3)!);
+      }
+      final duration = await readDuration(main);
+      final relaxStarts = <String, double>{};
+      for (final path in relax) {
+        final relaxDuration = await readDuration(path);
+        // Long relaxing clips are sampled from the centered 60-second window.
+        // Example: 1:26 -> (86 - 60) / 2 = 13 seconds, so use 0:13–1:13.
+        relaxStarts[path] = relaxDuration > 60 ? (relaxDuration - 60) / 2 : 0;
+      }
       final app = await getApplicationDocumentsDirectory();
       final root = Directory(p.join(app.path, 'ClipForge', 'minute_mix'));
       await root.create(recursive: true);
@@ -87,7 +101,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
             '[1:v]scale=-2:960,pad=ceil(max(iw\\,1080)/2)*2:960:(ow-iw)/2:0,crop=1080:960:(iw-1080)/2:0,setsar=1[bottom];'
             '[top][bottom]vstack=inputs=2[v]';
         final cmd = '-y -ss ${start.toStringAsFixed(3)} -i ${q(main)} '
-            '-ss 0 -stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
+            '-ss ${relaxStarts[relaxPath]!.toStringAsFixed(3)} -stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
             '-t ${len.toStringAsFixed(3)} -c:v mpeg4 -q:v 5 -pix_fmt yuv420p '
             '-c:a aac -b:a 128k -movflags +faststart ${q(out.path)}';
         await ff(cmd, tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
