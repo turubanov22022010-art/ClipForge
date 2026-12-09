@@ -78,7 +78,7 @@ class _SatisfyingVideoScreenState extends State<SatisfyingVideoScreen>
         final canvas = Canvas(recorder);
         _SatisfyingPainter(time: t, style: _style).paint(
           canvas,
-          const Size(width.toDouble(), height.toDouble()),
+          Size(width.toDouble(), height.toDouble()),
         );
         final picture = recorder.endRecording();
         final image = await picture.toImage(width, height);
