@@ -145,7 +145,6 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   String? _probeError;
   String? _error;
   bool _extractingAudio = false;
-  AudioExtractionResult? _audioResult;
   String? _audioPath;
   int? _audioSize;
   String? _audioError;
@@ -258,7 +257,6 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
       final oldTranscript = File(p.join(p.dirname(widget.project.sourcePath), 'transcript.json'));
       if (await oldTranscript.exists()) await oldTranscript.delete();
       if (mounted) setState(() {
-        _audioResult = result;
         _audioPath = result.filePath;
         _audioSize = result.fileSizeBytes;
         _transcript = null;
