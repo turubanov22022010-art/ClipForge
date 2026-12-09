@@ -88,7 +88,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
             '[top][bottom]vstack=inputs=2[v]';
         final cmd = '-y -ss ${start.toStringAsFixed(3)} -t ${len.toStringAsFixed(3)} -i ${q(main)} '
             '-stream_loop -1 -i ${q(relaxPath)} -filter_complex "$filters" -map "[v]" -map 0:a:0? '
-            '-t ${len.toStringAsFixed(3)} -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p '
+            '-t ${len.toStringAsFixed(3)} -c:v mpeg4 -q:v 5 -pix_fmt yuv420p '
             '-c:a aac -b:a 128k -movflags +faststart ${q(out.path)}';
         await ff(cmd, tr('Ошибка сборки отрывка ${i + 1}', 'Failed to render segment ${i + 1}'));
         parts.add(out);
@@ -135,7 +135,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       await stage(tr('Накладываю субтитры…', 'Burning subtitles…'), .9);
       final output = File(p.join(root.path, 'minute_mix_${DateTime.now().millisecondsSinceEpoch}.mp4'));
       final assPath = ass.path.replaceAll('\\', '/').replaceAll(':', r'\\:').replaceAll("'", r"\\'");
-      await ff('-y -i ${q(joined.path)} -vf "subtitles=\'$assPath\'" -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
+      await ff('-y -i ${q(joined.path)} -vf "subtitles=\'$assPath\'" -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -c:a copy -movflags +faststart ${q(output.path)}',
           tr('Ошибка наложения субтитров.', 'Subtitle rendering failed.'));
       if (!await output.exists() || await output.length() < 4096) throw StateError('Final MP4 was not created');
       if (mounted) setState(() { outputPath = output.path; progress = 1; status = tr('Готово: $count отрывков', 'Done: $count segments'); });
