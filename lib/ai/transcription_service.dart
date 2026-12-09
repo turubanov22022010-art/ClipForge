@@ -71,7 +71,8 @@ class LocalWhisperTranscriptionProvider implements TranscriptionProvider {
       throw const TranscriptionException('Whisper не вернул результат распознавания.');
     }
 
-    final segments = result.transcription.segments
+    final rawSegments = result.transcription.segments ?? const [];
+    final segments = rawSegments
         .map((segment) => TranscriptSegment(
               text: segment.text.trim(),
               startMs: segment.fromTs.inMilliseconds,
