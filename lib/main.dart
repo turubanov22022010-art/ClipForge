@@ -4,6 +4,7 @@ import 'ai/gateway_settings_screen.dart';
 import 'app_locale.dart';
 import 'projects/projects.dart';
 import 'generator/satisfying_video_screen.dart';
+import 'generator/minute_mix_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,13 +83,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _createProject(ClipForgeMode mode) async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => ProjectCreationScreen(mode: mode)),
-    );
-    if (created == true) await _loadProjects();
-  }
-
   Future<void> _openProject(ClipForgeProject project) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => ProjectDetailsScreen(project: project)),
@@ -134,6 +128,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     tag: AppLocale.text('НОВАЯ ФУНКЦИЯ', 'NEW FEATURE'),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => const SatisfyingVideoScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _ModeCard(
+                    icon: Icons.splitscreen_rounded,
+                    title: AppLocale.text('Минутные нарезки', 'Minute Mix'),
+                    description: AppLocale.text(
+                      'Режет длинное видео на минуты, добавляет случайные расслабляющие ролики снизу и автоматически накладывает субтитры.',
+                      'Splits long videos into minutes, adds random relaxing clips below and burns in timed subtitles.',
+                    ),
+                    accent: const Color(0xFFB39BFF),
+                    tag: AppLocale.text('АВТОМОНТАЖ', 'AUTO EDIT'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const MinuteMixScreen()),
                     ),
                   ),
                   const SizedBox(height: 30),
