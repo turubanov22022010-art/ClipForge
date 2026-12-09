@@ -7,6 +7,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:media_metadata/media_metadata.dart';
 import '../media/audio_extraction_service.dart';
+import '../ai/transcription_service.dart';
+import '../subtitles/transcript.dart';
 import '../app_locale.dart';
 
 enum ClipForgeMode { original, relaxing }
@@ -144,7 +146,15 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   String? _error;
   bool _extractingAudio = false;
   AudioExtractionResult? _audioResult;
+  String? _audioPath;
+  int? _audioSize;
   String? _audioError;
+  bool _transcribing = false;
+  int _transcribedChunks = 0;
+  int _totalChunks = 0;
+  String? _transcriptionError;
+  String _transcriptionLanguage = 'auto';
+  TranscriptDocument? _transcript;
 
   @override
   void initState() {
@@ -152,6 +162,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     _controller = VideoPlayerController.file(File(widget.project.sourcePath));
     _initializeVideo();
     _probeMedia();
+    _loadAudioArtifacts();
   }
 
   Future<void> _probeMedia() async {
@@ -181,6 +192,59 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     return '${(bytes / 1024).toStringAsFixed(0)} KB';
   }
 
+  Future<void> _loadAudioArtifacts() async {
+    final audio = File(p.join(p.dirname(widget.project.sourcePath), 'audio', 'speech.wav'));
+    final transcriptFile = File(p.join(p.dirname(widget.project.sourcePath), 'transcript.json'));
+    try {
+      if (await audio.exists()) {
+        final size = await audio.length();
+        if (mounted) setState(() {
+          _audioPath = audio.path;
+          _audioSize = size;
+        });
+      }
+      if (await transcriptFile.exists()) {
+        final decoded = jsonDecode(await transcriptFile.readAsString());
+        if (decoded is Map<String, dynamic>) {
+          final transcript = TranscriptDocument.fromJson(decoded);
+          if (mounted) setState(() => _transcript = transcript);
+        }
+      }
+    } catch (_) {
+      // A damaged previous transcript must not prevent opening the project.
+    }
+  }
+
+  Future<void> _transcribeAudio() async {
+    final path = _audioPath;
+    if (path == null) return;
+    setState(() {
+      _transcribing = true;
+      _transcribedChunks = 0;
+      _totalChunks = 0;
+      _transcriptionError = null;
+    });
+    try {
+      final transcript = await OpenAiCompatibleTranscriptionProvider().transcribe(
+        audioFilePath: path,
+        language: _transcriptionLanguage,
+        onProgress: (completed, total) {
+          if (mounted) setState(() {
+            _transcribedChunks = completed;
+            _totalChunks = total;
+          });
+        },
+      );
+      final output = File(p.join(p.dirname(widget.project.sourcePath), 'transcript.json'));
+      await output.writeAsString(jsonEncode(transcript.toJson()), flush: true);
+      if (mounted) setState(() => _transcript = transcript);
+    } catch (error) {
+      if (mounted) setState(() => _transcriptionError = error.toString());
+    } finally {
+      if (mounted) setState(() => _transcribing = false);
+    }
+  }
+
   Future<void> _extractAudio() async {
     setState(() {
       _extractingAudio = true;
@@ -191,7 +255,15 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
         sourceVideoPath: widget.project.sourcePath,
         projectDirectory: p.dirname(widget.project.sourcePath),
       );
-      if (mounted) setState(() => _audioResult = result);
+      final oldTranscript = File(p.join(p.dirname(widget.project.sourcePath), 'transcript.json'));
+      if (await oldTranscript.exists()) await oldTranscript.delete();
+      if (mounted) setState(() {
+        _audioResult = result;
+        _audioPath = result.filePath;
+        _audioSize = result.fileSizeBytes;
+        _transcript = null;
+        _transcriptionError = null;
+      });
     } catch (error) {
       if (mounted) setState(() => _audioError = error.toString());
     } finally {
@@ -379,15 +451,44 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                 ? AppLocale.text('Извлечение аудио…', 'Extracting audio…')
                 : AppLocale.text('Извлечь аудио для распознавания', 'Extract audio for transcription')),
           ),
-          if (_audioResult != null) ...[
+          if (_audioPath != null) ...[
             const SizedBox(height: 8),
             _InfoRow(
               label: AppLocale.text('Аудиофайл', 'Audio file'),
-              value: 'speech.wav · ${_formatBytes(_audioResult!.fileSizeBytes)}',
+              value: 'speech.wav · ' + _formatBytes(_audioSize),
             ),
             _InfoRow(
               label: AppLocale.text('Формат', 'Format'),
               value: 'WAV · PCM 16-bit · 16 kHz · mono',
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _transcriptionLanguage,
+              decoration: InputDecoration(
+                labelText: AppLocale.text('Язык речи', 'Speech language'),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(value: 'auto', child: Text(AppLocale.text('Автоопределение', 'Auto-detect'))),
+                DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: _transcribing ? null : (value) {
+                if (value != null) setState(() => _transcriptionLanguage = value);
+              },
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _transcribing ? null : _transcribeAudio,
+              icon: _transcribing
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.subtitles_rounded),
+              label: Text(_transcribing
+                  ? AppLocale.text(
+                      _totalChunks > 0 ? 'Распознавание ' + _transcribedChunks.toString() + ' / ' + _totalChunks.toString() + '…' : 'Распознавание…',
+                      _totalChunks > 0 ? 'Transcribing ' + _transcribedChunks.toString() + ' / ' + _totalChunks.toString() + '…' : 'Transcribing…',
+                    )
+                  : AppLocale.text('Распознать речь', 'Transcribe speech')),
             ),
           ],
           if (_audioError != null)
@@ -395,6 +496,54 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(_audioError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
             ),
+          if (_transcriptionError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_transcriptionError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+            ),
+          if (_transcript != null) ...[
+            const SizedBox(height: 18),
+            Text(
+              AppLocale.text('Результат распознавания', 'Transcription result'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            _InfoRow(
+              label: AppLocale.text('Язык', 'Language'),
+              value: _transcript!.language ?? AppLocale.text('Не определён', 'Not detected'),
+            ),
+            _InfoRow(
+              label: AppLocale.text('Сегменты', 'Segments'),
+              value: _transcript!.segments.length.toString(),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF17171F),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF292934)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final segment in _transcript!.segments.take(8))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Text(
+                        '[' + _formatDuration(Duration(milliseconds: segment.startMs)) + '] ' + segment.text,
+                        style: const TextStyle(fontSize: 13, height: 1.4),
+                      ),
+                    ),
+                  if (_transcript!.segments.length > 8)
+                    Text(
+                      AppLocale.text('И ещё ' + (_transcript!.segments.length - 8).toString() + ' сегм.', 'And ' + (_transcript!.segments.length - 8).toString() + ' more segments.'),
+                      style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Text(
             AppLocale.text(

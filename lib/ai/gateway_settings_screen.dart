@@ -18,6 +18,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   static const _baseUrlKey = 'ai_gateway_base_url';
   static const _apiKeyKey = 'ai_gateway_api_key';
   static const _modelKey = 'ai_gateway_model';
+  static const _transcriptionModelKey = 'ai_transcription_model';
 
   static const _models = <String>[
     'gpt-6-luna',
@@ -41,6 +42,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   final _baseUrlController =
       TextEditingController(text: 'https://xerosharc.site/v1');
   final _apiKeyController = TextEditingController();
+  final _transcriptionModelController = TextEditingController(text: 'whisper-1');
 
   String _selectedModel = 'gpt-6-luna';
   bool _loading = true;
@@ -62,6 +64,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
   void dispose() {
     _baseUrlController.dispose();
     _apiKeyController.dispose();
+    _transcriptionModelController.dispose();
     super.dispose();
   }
 
@@ -71,11 +74,13 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
         _storage.read(key: _baseUrlKey),
         _storage.read(key: _apiKeyKey),
         _storage.read(key: _modelKey),
+        _storage.read(key: _transcriptionModelKey),
       ]);
       if (!mounted) return;
       _baseUrlController.text =
           values[0] ?? 'https://xerosharc.site/v1';
       _apiKeyController.text = values[1] ?? '';
+      _transcriptionModelController.text = values[3] ?? 'whisper-1';
       final savedModel = values[2];
       if (savedModel != null && _models.contains(savedModel)) {
         _selectedModel = savedModel;
@@ -115,6 +120,7 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
       await _storage.write(key: _baseUrlKey, value: _normalizedBaseUrl());
       await _storage.write(key: _apiKeyKey, value: key);
       await _storage.write(key: _modelKey, value: _selectedModel);
+      await _storage.write(key: _transcriptionModelKey, value: _transcriptionModelController.text.trim().isEmpty ? 'whisper-1' : _transcriptionModelController.text.trim());
       if (!mounted) return;
       _setStatus(AppLocale.text('Настройки надёжно сохранены на устройстве.', 'Settings saved securely on this device.'), true);
     } catch (_) {
@@ -364,6 +370,10 @@ class _GatewaySettingsScreenState extends State<GatewaySettingsScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  Text(AppLocale.text('Модель распознавания речи', 'Speech recognition model'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _transcriptionModelController, autocorrect: false, decoration: const InputDecoration(hintText: 'whisper-1', helperText: 'OpenAI-compatible /audio/transcriptions endpoint', border: OutlineInputBorder())),
                   const SizedBox(height: 18),
                   Text(
                     AppLocale.text('Модель', 'Model'),

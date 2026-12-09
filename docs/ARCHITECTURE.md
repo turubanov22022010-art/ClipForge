@@ -55,3 +55,13 @@ The app depends on provider-neutral interfaces. Provider API keys must not be em
 ## Current implementation boundary
 
 The app supports persistent projects in both editing modes, selecting a video through the system file picker, copying that source into the app's private project directory, listing/opening saved projects, and previewing imported video with playback controls. The preview reads duration, frame dimensions, and aspect ratio from the media player. A separate metadata probe reads file size, frame rate, video codec and bitrate, audio codec, sample rate, and channel count when the source format exposes them. Speech-audio extraction is implemented with FFmpegKit's audio-only LGPL package. It writes `audio/speech.wav` and `audio/audio_metadata.json` inside each project. A provider-neutral transcript document and transcription interface are in place; a concrete speech-recognition provider, scene analysis, timeline editing, and export remain future implementation work. The planned YouTube discovery flow accepts a free-form search request written by the user; the AI will use that brief to search and rank candidate videos.
+
+
+## Speech transcription
+
+- Extracted project audio is WAV PCM 16 kHz mono at `audio/speech.wav`.
+- `OpenAiCompatibleTranscriptionProvider` sends multipart requests to `{gatewayBaseUrl}/audio/transcriptions` using the API key stored in Android secure storage.
+- The default speech model is `whisper-1`, configurable in AI settings. The gateway must explicitly support the OpenAI-compatible audio transcription endpoint and `verbose_json` segment timestamps. A working `/chat/completions` endpoint does not prove audio support.
+- Long WAV files are split into temporary 10-minute chunks to keep each upload below a conservative 24 MiB request limit. Returned segment timestamps are offset back into the original video timeline. Temporary chunks are deleted after transcription.
+- Completed results are stored as `transcript.json` in the project directory and loaded again when the project is reopened.
+- If the gateway rejects the route, model, or response format, the app surfaces the provider error; it never fabricates transcript data.
