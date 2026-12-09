@@ -67,7 +67,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       Future<double> readDuration(String path) async {
         final probe = await FFmpegKit.execute('-i ${q(path)} -hide_banner');
         final logs = await probe.getAllLogsAsString() ?? '';
-        final match = RegExp(r'Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)').firstMatch(logs);
+        final match = RegExp(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(logs);
         if (match == null) {
           throw StateError(tr('Не удалось определить длительность видео: ${p.basename(path)}', 'Could not read video duration: ${p.basename(path)}'));
         }
