@@ -65,7 +65,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final relax = relaxVideos.map((e) => e.path!).toList()..shuffle(Random());
       await stage(tr('Читаю длительность…', 'Reading duration…'), .02);
       final probe = await FFmpegKit.execute('-i ${q(main)} -hide_banner');
-      final logs = await probe.getAllLogsAsString();
+      final logs = await probe.getAllLogsAsString() ?? '';
       final match = RegExp(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(logs);
       if (match == null) throw StateError(tr('Не удалось определить длительность видео.', 'Could not read video duration.'));
       final duration = int.parse(match.group(1)!) * 3600 + int.parse(match.group(2)!) * 60 + double.parse(match.group(3)!);
