@@ -11,10 +11,11 @@ import 'package:path/path.dart' as p;
 /// The webcam is extracted as a rectangular crop; person-background removal is
 /// intentionally a separate segmentation feature.
 class WebcamCompositionService {
-  static const int outputWidth = 1080;
-  static const int outputHeight = 1920;
-  static const int webcamPanelHeight = 720;
-  static const int gameplayPanelHeight = 1200;
+  // 720p is intentionally used for the first mobile render pass. It keeps
+  // FFmpeg's peak memory use reasonable on mid-range Android devices.
+  static const int outputWidth = 720;
+  static const int webcamPanelHeight = 480;
+  static const int gameplayPanelHeight = 800;
 
   Future<WebcamCompositionResult> detectAndCompose({
     required String sourceVideoPath,
@@ -54,33 +55,49 @@ class WebcamCompositionService {
         duration: duration,
       );
 
-      onStatus?.call('Собираю вертикальное видео 1080×1920…');
+      onStatus?.call('Собираю вертикальное видео 720×1280…');
+
+      // Split the decoded input once. Both output panels then share the same
+      // decoder instead of opening two independent source pipelines.
+      // Downscale gameplay before delogo so the filter never processes 4K
+      // frames. The output is 720x1280 to limit peak memory and encoder load.
+      final scale = outputWidth / sourceWidth;
+      final logoX = (crop.left * scale).round().clamp(0, outputWidth - 2);
+      final logoY = (crop.top * scale).round().clamp(0, 100000);
+      final logoW = (crop.width * scale).round().clamp(2, outputWidth - logoX);
+      final logoH = (crop.height * scale).round().clamp(2, 100000);
+      final gameplayScaledWidth =
+          (gameplayPanelHeight * sourceWidth / sourceHeight).ceil();
       final sourceArgument = _quotePath(source.absolute.path);
       final outputArgument = _quotePath(output.absolute.path);
-      final filter = '[0:v]crop=' +
+
+      final filter = '[0:v]split=2[websrc][gamesrc];' +
+          '[websrc]crop=' +
           crop.width.toString() + ':' + crop.height.toString() + ':' +
           crop.left.toString() + ':' + crop.top.toString() +
           ',scale=' + outputWidth.toString() + ':' +
           webcamPanelHeight.toString() +
-          ':force_original_aspect_ratio=increase,crop=' +
-          outputWidth.toString() + ':' + webcamPanelHeight.toString() +
-          ',setsar=1[webcam];' +
-          '[0:v]delogo=x=' + crop.left.toString() +
-          ':y=' + crop.top.toString() +
-          ':w=' + crop.width.toString() +
-          ':h=' + crop.height.toString() +
-          ':show=0,scale=' + outputWidth.toString() + ':' +
+          ':force_original_aspect_ratio=decrease,' +
+          'pad=' + outputWidth.toString() + ':' +
+          webcamPanelHeight.toString() + ':(ow-iw)/2:(oh-ih)/2,setsar=1[webcam];' +
+          '[gamesrc]scale=' + outputWidth.toString() + ':-2:flags=fast_bilinear' +
+          ',delogo=x=' + logoX.toString() +
+          ':y=' + logoY.toString() +
+          ':w=' + logoW.toString() +
+          ':h=' + logoH.toString() +
+          ':show=0,scale=' + gameplayScaledWidth.toString() + ':' +
           gameplayPanelHeight.toString() +
-          ':force_original_aspect_ratio=increase,crop=' +
-          outputWidth.toString() + ':' + gameplayPanelHeight.toString() +
+          ':force_original_aspect_ratio=increase,' +
+          'crop=' + outputWidth.toString() + ':' +
+          gameplayPanelHeight.toString() +
           ',setsar=1[gameplay];' +
           '[webcam][gameplay]vstack=inputs=2[v]';
 
       final command = '-y -i ' + sourceArgument +
-          ' -filter_complex "' + filter + '"' +
+          ' -filter_complex_threads 1 -filter_complex "' + filter + '"' +
           ' -map "[v]" -map "0:a?"' +
-          ' -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -r 30' +
-          ' -c:a aac -b:a 160k -movflags +faststart' +
+          ' -c:v mpeg4 -q:v 7 -threads 1 -pix_fmt yuv420p -r 30' +
+          ' -c:a aac -b:a 128k -movflags +faststart' +
           ' ' + outputArgument;
 
       final session = await FFmpegKit.execute(command);
@@ -101,6 +118,12 @@ class WebcamCompositionService {
         sourceHeight: sourceHeight,
         sampledFrames: crop.sampledFrames,
         detectedFaceFrames: crop.detectedFaceFrames,
+      );
+    } on WebcamCompositionException {
+      rethrow;
+    } catch (error) {
+      throw WebcamCompositionException(
+        'Ошибка обработки видео: $error',
       );
     } finally {
       if (await framesDirectory.exists()) {
