@@ -75,7 +75,7 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       Future<double> readDuration(String path) async {
         // Use the FFmpeg binary already bundled with the editor. Avoid a second
         // Android metadata plugin, which can terminate the process on some devices.
-        final session = await FFmpegKit.execute('-hide_banner -i \${q(path)}')
+        final session = await FFmpegKit.execute('-hide_banner -i ${q(path)}')
             .timeout(const Duration(seconds: 60));
         final logs = await session.getLogs();
         final output = logs.map((entry) => entry.getMessage()).join('\n');
@@ -85,8 +85,8 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         if (match == null) {
           final tail = output.split('\n').where((line) => line.trim().isNotEmpty).toList();
           throw StateError(tr(
-            'FFmpeg не смог определить длительность \${p.basename(path)}. \${tail.take(5).join(' ')}',
-            'FFmpeg could not determine duration for \${p.basename(path)}. \${tail.take(5).join(' ')}',
+            'FFmpeg не смог определить длительность ${p.basename(path)}. ${tail.take(5).join(' ')}',
+            'FFmpeg could not determine duration for ${p.basename(path)}. ${tail.take(5).join(' ')}',
           ));
         }
         final hours = int.parse(match.group(1)!);
@@ -95,8 +95,8 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
         final duration = hours * 3600.0 + minutes * 60.0 + seconds;
         if (!duration.isFinite || duration <= 0) {
           throw StateError(tr(
-            'Некорректная длительность файла: \${p.basename(path)}',
-            'Invalid media duration: \${p.basename(path)}',
+            'Некорректная длительность файла: ${p.basename(path)}',
+            'Invalid media duration: ${p.basename(path)}',
           ));
         }
         return duration;
