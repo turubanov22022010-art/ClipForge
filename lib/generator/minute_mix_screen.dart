@@ -7,7 +7,6 @@ import 'package:ffmpeg_kit_flutter_new_min/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min/return_code.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:media_metadata/media_metadata.dart';
 import '../ai/transcription_service.dart';
 import '../media/audio_extraction_service.dart';
 import '../app_locale.dart';
@@ -74,31 +73,33 @@ class _MinuteMixScreenState extends State<MinuteMixScreen> {
       final relax = relaxVideos.map((e) => e.path!).toList()..shuffle(Random());
       await stage(tr('Читаю длительность…', 'Reading duration…'), .02);
       Future<double> readDuration(String path) async {
-        try {
-          // media_metadata uses Android MediaMetadataRetriever/MediaExtractor;
-          // it reads container metadata without initializing a playback decoder.
-          final metadata = await MediaMetadata.read(path)
-              .timeout(const Duration(seconds: 30));
-          final duration = metadata?.duration;
-          if (duration == null || duration <= Duration.zero) {
-            throw StateError(tr(
-              'Android не вернул длительность файла: ${p.basename(path)}',
-              'Android returned no duration for: ${p.basename(path)}',
-            ));
-          }
-          return duration.inMilliseconds / 1000.0;
-        } on TimeoutException {
+        // Use the FFmpeg binary already bundled with the editor. Avoid a second
+        // Android metadata plugin, which can terminate the process on some devices.
+        final session = await FFmpegKit.execute('-hide_banner -i \${q(path)}')
+            .timeout(const Duration(seconds: 60));
+        final logs = await session.getLogs();
+        final output = logs.map((entry) => entry.getMessage()).join('\n');
+        final match = RegExp(
+          r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)',
+        ).firstMatch(output);
+        if (match == null) {
+          final tail = output.split('\n').where((line) => line.trim().isNotEmpty).toList();
           throw StateError(tr(
-            'Чтение метаданных превысило 30 секунд: ${p.basename(path)}',
-            'Metadata read timed out after 30 seconds: ${p.basename(path)}',
-          ));
-        } catch (e) {
-          if (e is StateError) rethrow;
-          throw StateError(tr(
-            'Не удалось прочитать длительность ${p.basename(path)}: $e',
-            'Could not read duration for ${p.basename(path)}: $e',
+            'FFmpeg не смог определить длительность \${p.basename(path)}. \${tail.take(5).join(' ')}',
+            'FFmpeg could not determine duration for \${p.basename(path)}. \${tail.take(5).join(' ')}',
           ));
         }
+        final hours = int.parse(match.group(1)!);
+        final minutes = int.parse(match.group(2)!);
+        final seconds = double.parse(match.group(3)!);
+        final duration = hours * 3600.0 + minutes * 60.0 + seconds;
+        if (!duration.isFinite || duration <= 0) {
+          throw StateError(tr(
+            'Некорректная длительность файла: \${p.basename(path)}',
+            'Invalid media duration: \${p.basename(path)}',
+          ));
+        }
+        return duration;
       }
       final duration = await readDuration(main);
       final relaxStarts = <String, double>{};
